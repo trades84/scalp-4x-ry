@@ -287,7 +287,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.addView(label("OHLC M1: menunggu data candle lengkap", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
         box.addView(label("PEMBACA VISUAL", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label("Belum aktif • izinkan pembacaan visual dari Dashboard", 10f, Color.WHITE, false).apply { tag = "visual_status" })
-        box.addView(label("Kandidat OHLC: belum tersedia", 10f, 0xFFFFC078.toInt(), false).apply { tag = "visual_candidate" })
+        box.addView(label("OHLC visual: menunggu hasil ekstraksi", 10f, 0xFFFFC078.toInt(), false).apply { tag = "visual_candidate" })
         box.addView(label("Harga pada sumbu chart bukan data OHLC. Waktu M1 dan status candle tertutup juga wajib tervalidasi sebelum sinyal.", 10f, 0xFFFFC078.toInt(), false).apply {
             tag = "status"
             setPadding(0, dp(10), 0, 0)
@@ -417,12 +417,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             frameAgeSeconds > 3L -> " • Snapshot kedaluwarsa: umur ${frameAgeSeconds} dtk"
             else -> " • Snapshot terbaru: umur ${frameAgeSeconds} dtk"
         }
-        val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia")
-            ?: "Kandidat OHLC: belum tersedia"
+        val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "OHLC visual: menunggu hasil ekstraksi")
+            ?: "OHLC visual: menunggu hasil ekstraksi"
         val snapshotPrefix = if (panelVisible) "SNAPSHOT TERAKHIR • PEMBACAAN DIJEDA: " else ""
         box.findViewWithTag<TextView>("visual_candidate")?.text =
             snapshotPrefix + rawCandidate +
-                " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
+                " • Candle OHLC: " + visualPrefs.getInt("visual_ohlc_count", 0) + " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
         val visualDetail = if (panelVisible) {
             "Panel sedang terbuka sehingga capture dijeda sementara. Angka di atas adalah snapshot terakhir sebelum panel dibuka. Setelah panel diminimalkan, capture dilanjutkan dan frame baru akan menggantikan snapshot ini."
         } else {
