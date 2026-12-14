@@ -73,5 +73,45 @@ class FactorTests(unittest.TestCase):
             CandleHistorySnapshot(tuple(history + [broken]), snap)
 
 
+    def test_snr_pivot_is_not_confirmed_until_right_bars_close(self):
+        start = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+        highs = [1.1010, 1.1012, 1.1011, 1.1030, 1.1012, 1.1010, 1.1011]
+        lows = [h - 0.0005 for h in highs]
+        candles = [Candle("EURUSD", start + timedelta(minutes=i),
+                          h - 0.0002, h, lows[i], h - 0.0001)
+                   for i, h in enumerate(highs)]
+        factor = PriceActionFactor()
+        self.assertNotIn(3, [p[0] for p in factor._confirmed_pivots(candles[:5])])
+        self.assertIn(3, [p[0] for p in factor._confirmed_pivots(candles)])
+
+    def test_snr_levels_are_built_without_the_evaluated_candle(self):
+        context = FactorContext(make_history([1.1000 + i * 0.00001 for i in range(20)]))
+        factor = PriceActionFactor()
+        zones, _ = factor._zones(context.candles[:-1])
+        self.assertTrue(all(zone.last_touch_index < len(context.candles) - 1 for zone in zones))
+
+    def test_price_action_plus_snr_is_deterministic_and_keeps_factor_identity(self):
+        context = FactorContext(make_history([1.1000 + i * 0.00001 for i in range(20)]))
+        factor = PriceActionFactor()
+        first = factor.evaluate(context)
+        second = factor.evaluate(context)
+        self.assertEqual(first, second)
+        self.assertEqual(first.factor, "price_action")
+        self.assertIn("SNR:", first.reason)
+
+    def test_snr_does_not_invent_direction_without_repeated_zones(self):
+        context = FactorContext(make_history([1.1000 + i * 0.00001 for i in range(20)]))
+        factor = PriceActionFactor()
+        zones, atr = factor._zones(context.candles[:-1])
+        direction, reason = factor._snr_direction(context.candles, zones, atr)
+        self.assertEqual(direction, 0.0)
+        self.assertIn("no confirmed repeated S/R zone", reason)
+
+    def test_price_action_plus_snr_requires_minimum_history(self):
+        context = FactorContext(make_history([1.1 + i * 0.0001 for i in range(10)]))
+        with self.assertRaises(ValueError):
+            PriceActionFactor().evaluate(context)
+
+
 if __name__ == "__main__":
     unittest.main()
