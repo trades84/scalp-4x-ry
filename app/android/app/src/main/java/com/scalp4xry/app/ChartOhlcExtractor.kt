@@ -245,7 +245,26 @@ internal object ChartOhlcExtractor {
                 }
             }
         }
-        return best?.takeIf { bestInliers >= 3 && bestInliers >= (marks.size * 2 + 2) / 3 }
+        val initial = best?.takeIf { bestInliers >= 3 && bestInliers >= (marks.size * 2 + 2) / 3 }
+            ?: return null
+
+        // Refit the axis using all consensus labels instead of trusting one OCR pair.
+        val inlierTolerance = max(abs(initial.slope) * 12.0, marks.maxOf { it.price } * 0.00002)
+        val inliers = marks.filter {
+            abs(initial.priceAt(it.y) - it.price) <= inlierTolerance
+        }
+        if (inliers.size < 3 || inliers.size < (marks.size * 2 + 2) / 3) return null
+        val meanY = inliers.map { it.y }.average()
+        val meanPrice = inliers.map { it.price }.average()
+        val varianceY = inliers.sumOf { (it.y - meanY) * (it.y - meanY) }
+        if (varianceY <= 0.0) return null
+        val covariance = inliers.sumOf { (it.y - meanY) * (it.price - meanPrice) }
+        val fittedSlope = covariance / varianceY
+        if (!fittedSlope.isFinite() || fittedSlope >= 0.0) return null
+        val fitted = Calibration(meanY, meanPrice, fittedSlope)
+        val maxResidual = inliers.maxOf { abs(fitted.priceAt(it.y) - it.price) }
+        if (maxResidual > max(abs(fittedSlope) * 8.0, marks.maxOf { it.price } * 0.00001)) return null
+        return fitted
     }
 
     private fun parsePrice(raw: String): Double? {
