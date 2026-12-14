@@ -74,8 +74,9 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         if (values.isNotEmpty()) {
             latestValues = values.distinct()
             latestAsset = latestValues.firstOrNull {
-                it.contains("Crypto IDX", ignoreCase = true) ||
-                    it.contains("Crypto", ignoreCase = true)
+                it.contains("Crypto", ignoreCase = true) ||
+                    Regex("(?i)^[A-Z]{3}/[A-Z]{3}$").matches(it.trim()) ||
+                    Regex("(?i)^[A-Z]{6}$").matches(it.trim())
             }?.trim() ?: "Nama aset belum terbaca"
             latestTimeframe = latestValues.firstOrNull {
                 it.trim().matches(Regex("(?i)(1m|m1)"))
