@@ -9,16 +9,18 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * Local-only, read-only market screen observer.
- * It is scoped to Stockity's official Android package and never clicks,
- * types, submits orders, captures screenshots, or transmits screen content.
+ * Scoped to the configured market app. Never clicks, types, submits orders,
+ * captures screenshots, or transmits screen content.
  */
 class MarketReaderAccessibilityService : AccessibilityService() {
     private lateinit var windowManager: WindowManager
@@ -79,8 +81,14 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             background = rounded(0xFF147D68.toInt(), 100f)
-            elevation = 12f
-            setOnClickListener { if (expanded) hidePanel() else showPanel() }
+            elevation = dp(8).toFloat()
+            contentDescription = "Buka panel SCALP 4X RY"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                // Repeated taps must not unexpectedly dismiss an open panel.
+                if (!expanded) showPanel() else refreshPanel()
+            }
         }
         val size = dp(58)
         val params = WindowManager.LayoutParams(
@@ -103,24 +111,36 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         var downX = 0f
         var downY = 0f
         var moved = false
-        view.setOnTouchListener { _, event ->
-            when (event.action) {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop.coerceAtLeast(dp(4))
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    startX = params.x; startY = params.y
-                    downX = event.rawX; downY = event.rawY; moved = false
+                    startX = params.x
+                    startY = params.y
+                    downX = event.rawX
+                    downY = event.rawY
+                    moved = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = (event.rawX - downX).toInt()
-                    val dy = (event.rawY - downY).toInt()
-                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(5)) moved = true
-                    params.x = (startX - dx).coerceAtLeast(0)
-                    params.y = (startY + dy).coerceAtLeast(0)
-                    windowManager.updateViewLayout(view, params)
+                    val dxFloat = event.rawX - downX
+                    val dyFloat = event.rawY - downY
+                    if (!moved && (abs(dxFloat) > touchSlop || abs(dyFloat) > touchSlop)) moved = true
+                    if (moved) {
+                        val metrics = resources.displayMetrics
+                        val maxX = (metrics.widthPixels - v.width).coerceAtLeast(0)
+                        val maxY = (metrics.heightPixels - v.height).coerceAtLeast(0)
+                        params.x = (startX - dxFloat.toInt()).coerceIn(0, maxX)
+                        params.y = (startY + dyFloat.toInt()).coerceIn(0, maxY)
+                        runCatching { windowManager.updateViewLayout(v, params) }
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) view.performClick()
+                    if (!moved) v.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
                     true
                 }
                 else -> true
@@ -129,12 +149,17 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun showPanel() {
-        if (panel != null) { expanded = true; panel?.visibility = View.VISIBLE; refreshPanel(); return }
+        if (panel != null) {
+            expanded = true
+            panel?.visibility = View.VISIBLE
+            refreshPanel()
+            return
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = rounded(0xF0182033.toInt(), 18f)
-            elevation = 18f
+            elevation = dp(12).toFloat()
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -146,12 +171,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             contentDescription = "Ubah ukuran panel"
             tag = "panel_size"
             setOnClickListener { togglePanelSize() }
-        }, LinearLayout.LayoutParams(dp(40), dp(36)))
+        }, LinearLayout.LayoutParams(dp(44), dp(42)))
         header.addView(label("−", 24f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             contentDescription = "Minimalkan panel ke gelembung"
             setOnClickListener { hidePanel() }
-        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
         box.addView(header)
         box.addView(label("PEMBACA MARKET • READ ONLY", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label("BUY  —     SELL  —     WAIT", 15f, 0xFFFFC078.toInt(), true).apply {
@@ -171,7 +196,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = dp(12); y = dp(290)
+            x = dp(12)
+            y = dp(290)
         }
         panelParams = params
         windowManager.addView(box, params)
@@ -213,7 +239,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun hidePanel() {
-        panel?.let { windowManager.removeView(it) }
+        panel?.let { runCatching { windowManager.removeView(it) } }
         panel = null
         panelParams = null
         expanded = false
@@ -241,7 +267,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         hidePanel()
-        bubble?.let { windowManager.removeView(it) }
+        bubble?.let { runCatching { windowManager.removeView(it) } }
         bubble = null
         super.onDestroy()
     }
