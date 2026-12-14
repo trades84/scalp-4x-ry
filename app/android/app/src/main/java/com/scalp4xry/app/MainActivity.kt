@@ -1,6 +1,8 @@
 package com.scalp4xry.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -97,6 +100,7 @@ private fun Header() {
 
 @Composable
 private fun DashboardScreen() {
+    val context = LocalContext.current
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PanelCard {
@@ -125,9 +129,23 @@ private fun DashboardScreen() {
             Text("Bobot terkunci sesuai spesifikasi proyek.", color = Muted, fontSize = 11.sp)
         }
         PanelCard {
+            SectionTitle("FLOATING MARKET READER")
+            Text("Aktifkan layanan pembaca SCALP 4X RY agar gelembung mengambang muncul di atas Stockity.", color = Color.White, fontSize = 13.sp)
+            Text("Akses dibatasi ke aplikasi Stockity (com.stockity.trading). Pembacaan hanya lokal dan hanya-baca.", color = Muted, fontSize = 11.sp)
+            Button(
+                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)
+            ) {
+                Text("BUKA PENGATURAN AKSESIBILITAS", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+            Text("Setelah layanan diaktifkan, buka Stockity. Gelembung 4X dapat digeser; ketuk untuk membuka/menutup panel.", color = Muted, fontSize = 11.sp)
+        }
+        PanelCard {
             SectionTitle("STATUS SISTEM")
             StatusLine("Timeframe", "M1")
-            StatusLine("Feed pasar", "Belum terhubung", Orange)
+            StatusLine("Market reader", "Menunggu akses", Orange)
+            StatusLine("Feed candle OHLC", "Belum tervalidasi", Orange)
             StatusLine("Eksekusi broker", "Nonaktif", Accent)
             StatusLine("Riwayat sinyal", "Menunggu data")
         }
