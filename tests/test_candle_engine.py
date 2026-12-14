@@ -26,6 +26,20 @@ class CandleValidationTests(unittest.TestCase):
         with self.assertRaises(CandleError):
             candle(0, high=1.09)
 
+    def test_rejects_boolean_ohlc_even_through_internal_constructor(self):
+        for field in ("open", "high", "low", "close"):
+            with self.subTest(field=field), self.assertRaises(CandleError):
+                candle(0, **{field: True})
+
+    def test_rejects_boolean_volume(self):
+        with self.assertRaises(CandleError):
+            candle(0, volume=True)
+
+    def test_rejects_non_finite_ohlc(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value), self.assertRaises(CandleError):
+                candle(0, close=value)
+
     def test_rejects_incomplete_candle(self):
         with self.assertRaises(CandleError):
             candle(0, is_closed=False)
