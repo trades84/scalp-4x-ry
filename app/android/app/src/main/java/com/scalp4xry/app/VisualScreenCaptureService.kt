@@ -1,0 +1,170 @@
+package com.scalp4xry.app
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.Image
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.view.WindowManager
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** User-consented, on-device screen OCR and visual diagnostics. No frames are saved or uploaded. */
+class VisualScreenCaptureService : Service() {
+    companion object {
+        const val EXTRA_RESULT_CODE = "projection_result_code"
+        const val EXTRA_RESULT_DATA = "projection_result_data"
+        private const val CHANNEL = "scalp_visual_capture"
+        private const val PREFS = "visual_reader"
+    }
+    private var projection: MediaProjection? = null
+    private var display: VirtualDisplay? = null
+    private var reader: ImageReader? = null
+    private var thread: HandlerThread? = null
+    private var handler: Handler? = null
+    private val busy = AtomicBoolean(false)
+    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "STOP_CAPTURE") { stopSelf(); return START_NOT_STICKY }
+        val code = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
+        @Suppress("DEPRECATION")
+        val data = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+        if (code == 0 || data == null) { stopSelf(); return START_NOT_STICKY }
+        createChannel()
+        val notification = notification()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(7413, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        else startForeground(7413, notification)
+        begin(code, data)
+        return START_NOT_STICKY
+    }
+
+    private fun begin(code: Int, data: Intent) {
+        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        projection = manager.getMediaProjection(code, data)
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        thread = HandlerThread("scalp-local-vision").also { it.start() }
+        handler = Handler(thread!!.looper)
+        reader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2)
+        reader!!.setOnImageAvailableListener({ source ->
+            val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+            if (!busy.compareAndSet(false, true)) { image.close(); return@setOnImageAvailableListener }
+            handler?.post {
+                try { analyze(image) } finally { image.close(); busy.set(false) }
+            }
+        }, handler)
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopSelf() }
+        }, handler)
+        display = projection?.createVirtualDisplay(
+            "SCALP-4X-RY-local", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
+        )
+        prefs().edit().putString("capture_status", "Izin aktif • pemrosesan lokal").apply()
+    }
+
+    private fun analyze(image: Image) {
+        val bitmap = toBitmap(image) ?: return
+        val top = (bitmap.height * 0.17f).toInt()
+        val bottom = (bitmap.height * 0.76f).toInt()
+        val right = (bitmap.width * 0.84f).toInt()
+        val colorColumns = countColoredColumns(bitmap, top, bottom, right)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                val lines = result.textBlocks.flatMap { it.lines.map { line -> line.text } }
+                val relevant = lines.filter {
+                    it.contains("Crypto", true) ||
+                    Regex("(?i)\\b(1m|m1)\\b").containsMatchIn(it) ||
+                    Regex("[0-9][,.][0-9]{3,}").containsMatchIn(it)
+                }.take(12)
+                prefs().edit()
+                    .putString("capture_status", "Frame dianalisis lokal")
+                    .putString("ocr_chart_text", relevant.joinToString(" | "))
+                    .putInt("candle_color_columns", colorColumns)
+                    .putLong("last_frame_ms", System.currentTimeMillis())
+                    .putString("ohlc_status", "Kolom piksel berwarna kandidat: " + colorColumns + ". OHLC belum tervalidasi.")
+                    .apply()
+            }
+            .addOnFailureListener { prefs().edit().putString("capture_status", "OCR gagal").apply() }
+            .addOnCompleteListener { bitmap.recycle() }
+    }
+
+    private fun countColoredColumns(bitmap: Bitmap, top: Int, bottom: Int, right: Int): Int {
+        var count = 0
+        for (x in 0 until right step 2) {
+            var hits = 0
+            for (y in top until bottom step 3) {
+                val c = bitmap.getPixel(x, y)
+                val r = (c shr 16) and 255
+                val g = (c shr 8) and 255
+                val b = c and 255
+                if ((g > 105 && g > r * 1.28 && g > b * 1.12) ||
+                    (r > 145 && r > g * 1.28 && r > b * 1.15)) hits++
+            }
+            if (hits >= 2) count++
+        }
+        return count
+    }
+
+    private fun toBitmap(image: Image): Bitmap? {
+        val plane = image.planes.firstOrNull() ?: return null
+        val pixelStride = plane.pixelStride
+        val paddedWidth = image.width + (plane.rowStride - pixelStride * image.width) / pixelStride
+        val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+        val buffer: ByteBuffer = plane.buffer
+        buffer.rewind()
+        padded.copyPixelsFromBuffer(buffer)
+        val crop = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+        padded.recycle()
+        return crop
+    }
+
+    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(CHANNEL, "SCALP 4X RY Visual Reader", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun notification(): Notification {
+        val stop = Intent(this, VisualScreenCaptureService::class.java).setAction("STOP_CAPTURE")
+        val pending = PendingIntent.getService(this, 7414, stop, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setContentTitle("SCALP 4X RY • Pembaca Visual")
+            .setContentText("Analisis layar lokal aktif. Tekan Hentikan untuk berhenti.")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .addAction(Notification.Action.Builder(null, "Hentikan", pending).build())
+            .setOngoing(true).build()
+    }
+
+    override fun onDestroy() {
+        display?.release(); display = null
+        reader?.close(); reader = null
+        projection?.stop(); projection = null
+        thread?.quitSafely(); thread = null
+        runCatching { recognizer.close() }
+        prefs().edit().putString("capture_status", "Pembacaan visual dihentikan").apply()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
+}
