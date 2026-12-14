@@ -162,7 +162,7 @@ class VisualScreenCaptureService : Service() {
                 } ?: "Belum ada kandidat OHLC visual yang konsisten"
                 analyzedFrames += 1
                 val status = "Pembacaan visual aktif • 1 frame/detik"
-                val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; perlu OHLC, simbol, waktu M1, dan status candle tertutup yang eksplisit sebelum valid."
+                val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; belum dipakai untuk sinyal sampai skala harga, pemisahan body/wick, identitas M1, dan batas candle tertutup lolos validasi visual."
                 prefs().edit()
                     .putString("capture_status", status)
                     .putString("bubble_state", "READING")
