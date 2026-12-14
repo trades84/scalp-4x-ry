@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:allowBackup="false"
@@ -19,6 +21,13 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/market_reader_config" />
         </service>
+        <service
+            android:name=".VisualScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+        <activity
+            android:name=".VisualCaptureActivity"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
