@@ -28,8 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,6 +105,7 @@ private fun DashboardScreen() {
     val context = LocalContext.current
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        UpdateCard()
         PanelCard {
             Text("KEPUTUSAN TERKINI", color = Muted, fontSize = 11.sp, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(12.dp))
@@ -151,6 +154,45 @@ private fun DashboardScreen() {
         }
         Text("Tampilan aplikasi awal • belum menerima sinyal pasar real-time", color = Muted, fontSize = 11.sp,
             modifier = Modifier.padding(bottom = 18.dp))
+    }
+}
+
+@Composable
+private fun UpdateCard() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("Memeriksa pembaruan aplikasi…") }
+    var update by remember { mutableStateOf<AppUpdater.UpdateInfo?>(null) }
+    var checking by remember { mutableStateOf(false) }
+
+    fun checkUpdates() {
+        checking = true
+        status = "Memeriksa versi terbaru…"
+        AppUpdater.check(context) { message, info ->
+            status = message
+            update = info
+            checking = false
+        }
+    }
+
+    LaunchedEffect(Unit) { checkUpdates() }
+
+    PanelCard {
+        SectionTitle("PEMBARUAN APLIKASI")
+        Text(status, color = if (update != null) Accent else Muted, fontSize = 13.sp)
+        if (update != null) {
+            Button(
+                onClick = { AppUpdater.downloadAndInstall(context, update!!) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)
+            ) { Text("UNDUH & PASANG PEMBARUAN", fontWeight = FontWeight.Bold) }
+        }
+        Button(
+            onClick = { checkUpdates() },
+            enabled = !checking,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)
+        ) { Text(if (checking) "MEMERIKSA…" else "PERIKSA PEMBARUAN", fontWeight = FontWeight.Bold) }
+        Text("Aplikasi memeriksa rilis GitHub saat Dashboard dibuka. Android tetap meminta konfirmasi pemasangan.", color = Muted, fontSize = 11.sp)
     }
 }
 
