@@ -94,7 +94,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             latestOhlc = parsed.getOrNull()
             ohlcStatus = latestOhlc?.let {
                 "OHLC M1 tervalidasi secara lokal: ${it.openTime}"
-            } ?: "OHLC M1 belum tersedia dari teks layar: ${parsed.exceptionOrNull()?.message ?: "label OHLC tidak lengkap"}"
+            } ?: "Waktu candle M1 belum tervalidasi dari teks layar; OHLC tetap dihitung dari visual candlestick."
             refreshPanel()
         }
     }
@@ -402,8 +402,13 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
         }
         val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
-        box.findViewWithTag<TextView>("visual_status")?.text =
-            visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan") ?: "Pembacaan visual belum diaktifkan"
+        box.findViewWithTag<TextView>("visual_status")?.text = when {
+            panelVisible -> "Panel terbuka • capture dijeda sementara"
+            visualPrefs.getString("bubble_state", "IDLE") == "READING" ->
+                "Pembacaan visual aktif • chart tidak tertutup panel"
+            else -> visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan")
+                ?: "Pembacaan visual belum diaktifkan"
+        }
         val lastFrameMs = visualPrefs.getLong("last_frame_ms", 0L)
         val frameAgeSeconds = if (lastFrameMs > 0L) ((System.currentTimeMillis() - lastFrameMs).coerceAtLeast(0L) / 1000L) else -1L
         val panelVisible = visualPrefs.getBoolean("panel_visible", false)
@@ -419,7 +424,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             snapshotPrefix + rawCandidate +
                 " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
         val visualDetail = if (panelVisible) {
-            "Panel sedang terbuka sehingga capture dijeda. Angka di atas adalah snapshot terakhir sebelum panel dibuka, bukan pembacaan live."
+            "Panel sedang terbuka sehingga capture dijeda sementara. Angka di atas adalah snapshot terakhir sebelum panel dibuka. Setelah panel diminimalkan, capture dilanjutkan dan frame baru akan menggantikan snapshot ini."
         } else {
             visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
         }
