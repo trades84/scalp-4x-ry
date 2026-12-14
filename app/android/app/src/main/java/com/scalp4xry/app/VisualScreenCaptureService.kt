@@ -93,14 +93,22 @@ class VisualScreenCaptureService : Service() {
                 val relevant = lines.filter {
                     it.contains("Crypto", true) ||
                     Regex("(?i)\\b(1m|m1)\\b").containsMatchIn(it) ||
-                    Regex("[0-9][,.][0-9]{3,}").containsMatchIn(it)
+                    Regex("[0-9][,.][0-9]{4,}").containsMatchIn(it)
                 }.take(12)
+                val visual = ChartOhlcExtractor.extract(bitmap, result.textBlocks.flatMap { it.lines })
+                val candidate = visual.latest
+                val candidateText = candidate?.let {
+                    "O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
+                } ?: "Belum ada kandidat OHLC"
                 prefs().edit()
                     .putString("capture_status", "Frame dianalisis lokal")
                     .putString("ocr_chart_text", relevant.joinToString(" | "))
                     .putInt("candle_color_columns", colorColumns)
+                    .putInt("axis_price_labels", visual.axisMarks)
+                    .putInt("detected_candle_candidates", visual.detectedCandles)
+                    .putString("visual_ohlc_candidate", candidateText)
                     .putLong("last_frame_ms", System.currentTimeMillis())
-                    .putString("ohlc_status", "Kolom piksel berwarna kandidat: " + colorColumns + ". OHLC belum tervalidasi.")
+                    .putString("ohlc_status", visual.status)
                     .apply()
             }
             .addOnFailureListener { prefs().edit().putString("capture_status", "OCR gagal").apply() }
