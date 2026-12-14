@@ -133,7 +133,7 @@ class FactorTests(unittest.TestCase):
 
     def test_snr_confirms_bullish_retest_after_breakout(self):
         from factors.evaluators import PriceZone
-        candles = make_history([1.1005] * 14 + [1.1004],
+        candles = make_history([1.0997] * 12 + [1.1005, 1.1005, 1.1004],
                                (1.1005, 1.1006, 1.1001, 1.1004)).candles
         zone = PriceZone(1.1000, 1.0998, 1.1002, 3, 8)
         direction, reason = PriceActionFactor()._snr_direction(candles, [zone], 0.0004)
