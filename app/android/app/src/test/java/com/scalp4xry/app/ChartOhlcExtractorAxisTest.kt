@@ -47,7 +47,8 @@ class ChartOhlcExtractorAxisTest {
             ChartOhlcExtractor.AxisLabel(250.0, 641.8672785),
             ChartOhlcExtractor.AxisLabel(400.0, 641.8672780),
             ChartOhlcExtractor.AxisLabel(550.0, 641.8672775),
-            ChartOhlcExtractor.AxisLabel(700.0, 641.8672760)
+            ChartOhlcExtractor.AxisLabel(700.0, 641.8672760),
+            ChartOhlcExtractor.AxisLabel(850.0, 641.8672765)
         )
 
         val fit = ChartOhlcExtractor.calibrateAxis(labels)
