@@ -30,6 +30,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var panel: LinearLayout? = null
     private var expanded = false
     private var fullScreen = false
+    private var lastBubbleState = "IDLE"
     private var panelParams: WindowManager.LayoutParams? = null
     private var latestText = "Menunggu informasi instrumen dan timeframe."
     private var latestValues: List<String> = emptyList()
@@ -104,6 +105,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         val view = bubble ?: return
         val prefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
         val state = prefs.getString("bubble_state", "IDLE") ?: "IDLE"
+        // On transition into screen capture, minimize the overlay once so it
+        // does not cover the chart being sampled. User may reopen it afterward.
+        if (state == "READING" && lastBubbleState != "READING" && expanded) hidePanel()
+        lastBubbleState = state
         val color = when (state) {
             "READING" -> 0xFF2878D0.toInt()
             "CALIBRATION_DONE" -> 0xFFFFA726.toInt()
