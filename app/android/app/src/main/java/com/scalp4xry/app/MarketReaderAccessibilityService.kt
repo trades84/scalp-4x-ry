@@ -324,7 +324,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             " • Kandidat candle: " + visualPrefs.getInt("detected_candle_candidates", 0) +
             " • Kolom warna: " + visualPrefs.getInt("candle_color_columns", 0)
         box.findViewWithTag<TextView>("status")?.text =
-            "$visualDetail\\n$diagnostics\\n$ohlcStatus. Sinyal tetap WAIT sampai validasi lengkap; eksekusi broker nonaktif."
+            "$visualDetail\n$diagnostics\n$ohlcStatus. Sinyal tetap WAIT sampai validasi lengkap; eksekusi broker nonaktif."
     }
 
     private fun hidePanel() {
