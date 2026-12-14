@@ -40,7 +40,6 @@ class VisualScreenCaptureService : Service() {
     private val busy = AtomicBoolean(false)
     private val analysisExecutor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "scalp-visual-analysis") }
     private var lastFrameStartedAt = 0L
-    private var calibrationStartedAt = 0L
     private var analyzedFrames = 0
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
@@ -88,10 +87,8 @@ class VisualScreenCaptureService : Service() {
             "SCALP-4X-RY-local", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
         )
-        calibrationStartedAt = System.currentTimeMillis()
         analyzedFrames = 0
         prefs().edit()
-            .putLong("calibration_started_at", calibrationStartedAt)
             .putInt("analyzed_frames", 0)
             .putString("capture_status", "Pembacaan visual aktif • 1 frame/detik")
             .putString("bubble_state", "READING")
@@ -124,11 +121,7 @@ class VisualScreenCaptureService : Service() {
                     "Kandidat visual (belum tervalidasi): O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
                 } ?: "Belum ada kandidat OHLC visual yang konsisten"
                 analyzedFrames += 1
-                val elapsed = (System.currentTimeMillis() - calibrationStartedAt).coerceAtLeast(0L)
-                val elapsedSeconds = elapsed / 1000L
-                val mm = elapsedSeconds / 60L
-                val ss = elapsedSeconds % 60L
-                val status = "Pembacaan visual aktif • %02d:%02d • 1 frame/detik".format(mm, ss)
+                val status = "Pembacaan visual aktif • 1 frame/detik"
                 val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; perlu OHLC, simbol, waktu M1, dan status candle tertutup yang eksplisit sebelum valid."
                 prefs().edit()
                     .putString("capture_status", status)
