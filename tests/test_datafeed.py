@@ -75,6 +75,19 @@ class SynchronizerTests(unittest.TestCase):
             self.sync.ingest_payload(payload(2))
         self.assertEqual(self.sync.latest_candle("EURUSD"), first)
 
+
+    def test_history_snapshot_returns_contiguous_shared_window(self):
+        for minute in range(13):
+            self.sync.ingest_payload(payload(minute))
+        history = self.sync.history_snapshot(
+            "EURUSD", limit=13,
+            now=datetime(2026, 1, 1, 10, 13, 15, tzinfo=UTC),
+        )
+        self.assertEqual(len(history.candles), 13)
+        self.assertEqual(history.candles[-1].candle_id, history.candle_id)
+        self.assertEqual(history.candles[0].open_time.minute, 0)
+        self.assertEqual(history.candles[-1].open_time.minute, 12)
+
     def test_symbols_are_synchronized_independently(self):
         self.sync.ingest_payload(payload())
         second = payload(symbol="GBPUSD")
