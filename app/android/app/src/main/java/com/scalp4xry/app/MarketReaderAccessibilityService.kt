@@ -304,6 +304,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             .putBoolean("panel_visible", true)
             .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
             .apply()
+        refreshPanel()
     }
 
     private fun attachPanelDrag(handle: View) {
@@ -383,9 +384,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
         box.findViewWithTag<TextView>("visual_status")?.text =
             visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan") ?: "Pembacaan visual belum diaktifkan"
+        val lastFrameMs = visualPrefs.getLong("last_frame_ms", 0L)
+        val frameAgeSeconds = if (lastFrameMs > 0L) ((System.currentTimeMillis() - lastFrameMs).coerceAtLeast(0L) / 1000L) else -1L
+        val frameAgeLabel = if (frameAgeSeconds >= 0L) " • Data terakhir ${frameAgeSeconds} dtk lalu" else " • Belum ada frame"
         box.findViewWithTag<TextView>("visual_candidate")?.text =
             (visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia") +
-                " • Frame: " + visualPrefs.getInt("analyzed_frames", 0)
+                " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
         val visualDetail = visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
         val diagnostics = "Label harga: " + visualPrefs.getInt("axis_price_labels", 0) +
             " • Kandidat candle: " + visualPrefs.getInt("detected_candle_candidates", 0) +
