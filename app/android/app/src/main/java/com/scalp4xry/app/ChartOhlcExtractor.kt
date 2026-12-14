@@ -73,13 +73,40 @@ internal object ChartOhlcExtractor {
     }
 
     private fun calibrate(m:List<Mark>):Calibration? {
-        val a=m.first(); val b=m.last()
-        if(b.y-a.y<35 || a.price<=b.price) return null
-        val slope=(b.price-a.price)/(b.y-a.y)
-        if(!slope.isFinite() || slope>=0.0) return null
-        val tolerance=max(abs(a.price-b.price)*0.12,abs(slope)*12)
-        if(m.any { abs((a.price+(it.y-a.y)*slope)-it.price)>tolerance }) return null
-        return Calibration(a.y,a.price,slope)
+        // OCR can misread one axis tick. Search all descending-price pairs and
+        // select the linear calibration supported by the largest consistent subset.
+        if (m.size < 3) return null
+        var best: Calibration? = null
+        var bestInliers = 0
+        var bestError = Double.POSITIVE_INFINITY
+        for (i in 0 until m.lastIndex) {
+            for (j in i + 1 until m.size) {
+                val a = m[i]
+                val b = m[j]
+                val dy = b.y - a.y
+                if (dy < 28.0 || a.price <= b.price) continue
+                val slope = (b.price - a.price) / dy
+                if (!slope.isFinite() || slope >= 0.0) continue
+                val totalRange = abs(a.price - b.price)
+                val tolerance = max(totalRange * 0.035, abs(slope) * 16.0)
+                var inliers = 0
+                var error = 0.0
+                for (mark in m) {
+                    val residual = abs((a.price + (mark.y - a.y) * slope) - mark.price)
+                    if (residual <= tolerance) {
+                        inliers++
+                        error += residual / max(abs(slope), 1e-12)
+                    }
+                }
+                if (inliers > bestInliers || (inliers == bestInliers && error < bestError)) {
+                    bestInliers = inliers
+                    bestError = error
+                    best = Calibration(a.y, a.price, slope)
+                }
+            }
+        }
+        // Require at least three aligned ticks and most of the OCR labels.
+        return best?.takeIf { bestInliers >= 3 && bestInliers >= (m.size * 2 + 2) / 3 }
     }
 
     private fun parsePrice(raw:String):Double? {
