@@ -143,6 +143,14 @@ private fun DashboardScreen() {
                 Text("BUKA PENGATURAN AKSESIBILITAS", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
             Text("Setelah layanan diaktifkan, buka Stockity. Gelembung 4X dapat digeser; ketuk untuk membuka/menutup panel.", color = Muted, fontSize = 11.sp)
+            Button(
+                onClick = { context.startActivity(Intent(context, VisualCaptureActivity::class.java)) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)
+            ) {
+                Text("AKTIFKAN PEMBACA VISUAL LAYAR", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+            Text("Android akan meminta izin rekam layar. Gambar diproses di perangkat dan tidak disimpan atau dikirim. Tahap ini hanya OCR/diagnostik visual; OHLC dan sinyal tetap WAIT sampai validasi akurat.", color = Muted, fontSize = 11.sp)
         }
         PanelCard {
             SectionTitle("STATUS SISTEM")
