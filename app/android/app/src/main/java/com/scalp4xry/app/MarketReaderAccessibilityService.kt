@@ -147,8 +147,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                // Repeated taps must not unexpectedly dismiss an open panel.
-                if (!expanded) showPanel() else refreshPanel()
+                // Tap the floating bubble to open or minimize the panel.
+                if (expanded) hidePanel() else showPanel()
             }
         }
         val size = dp(58)
@@ -376,11 +376,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun hidePanel() {
-        panel?.let { runCatching { windowManager.removeView(it) } }
+        val current = panel
         panel = null
         panelParams = null
         expanded = false
         fullScreen = false
+        current?.let { view -> runCatching { windowManager.removeView(view) } }
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
