@@ -392,11 +392,22 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan") ?: "Pembacaan visual belum diaktifkan"
         val lastFrameMs = visualPrefs.getLong("last_frame_ms", 0L)
         val frameAgeSeconds = if (lastFrameMs > 0L) ((System.currentTimeMillis() - lastFrameMs).coerceAtLeast(0L) / 1000L) else -1L
-        val frameAgeLabel = if (frameAgeSeconds >= 0L) " • Data terakhir ${frameAgeSeconds} dtk lalu" else " • Belum ada frame"
+        val panelVisible = visualPrefs.getBoolean("panel_visible", false)
+        val frameAgeLabel = when {
+            frameAgeSeconds < 0L -> " • Belum ada frame baru"
+            panelVisible -> " • Frame terakhir sebelum panel dibuka, umur ${frameAgeSeconds} dtk"
+            else -> " • Frame terbaru umur ${frameAgeSeconds} dtk"
+        }
+        val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia")
+            ?: "Kandidat OHLC: belum tersedia"
         box.findViewWithTag<TextView>("visual_candidate")?.text =
-            (visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia") +
+            (if (panelVisible) "DATA LAMA / JANGAN DIPAKAI: $rawCandidate" else rawCandidate) +
                 " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
-        val visualDetail = visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
+        val visualDetail = if (panelVisible) {
+            "Panel menutupi grafik. Data kandidat di bawah berasal dari frame sebelum panel dibuka. Minimalkan panel untuk memulai pengambilan frame baru."
+        } else {
+            visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
+        }
         val diagnostics = "Label harga: " + visualPrefs.getInt("axis_price_labels", 0) +
             " • Kandidat candle: " + visualPrefs.getInt("detected_candle_candidates", 0) +
             " • Kolom warna: " + visualPrefs.getInt("candle_color_columns", 0)
@@ -420,7 +431,16 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         fullScreen = false
         getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
             .putBoolean("panel_visible", false)
-            .putString("capture_status", "Pembacaan visual aktif • 1 frame/detik")
+            // Discard the previous frame so the next panel view can only show
+            // data captured after the overlay has been removed from the chart.
+            .putLong("last_frame_ms", 0L)
+            .putInt("analyzed_frames", 0)
+            .putInt("axis_price_labels", 0)
+            .putInt("detected_candle_candidates", 0)
+            .putInt("candle_color_columns", 0)
+            .putString("visual_ohlc_candidate", "Menunggu frame baru setelah panel diminimalkan")
+            .putString("ohlc_status", "Menunggu frame baru dari grafik yang tidak tertutup panel.")
+            .putString("capture_status", "Melanjutkan pembacaan visual • menunggu frame baru")
             .apply()
         current?.let { view -> runCatching { windowManager.removeView(view) } }
     }
