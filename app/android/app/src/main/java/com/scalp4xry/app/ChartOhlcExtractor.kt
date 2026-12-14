@@ -227,9 +227,7 @@ internal object ChartOhlcExtractor {
         val labels = rawLabels.filter { it.yPx.isFinite() && it.price.isFinite() && it.price > 0.0 }
             .sortedBy { it.yPx }
         if (labels.size < 3) return null
-        if (labels.zipWithNext().any { (a, b) ->
-                b.yPx - a.yPx < 18.0 || a.price <= b.price
-            }) return null
+        if (labels.zipWithNext().any { (a, b) -> b.yPx - a.yPx < 18.0 }) return null
         if (labels.last().yPx - labels.first().yPx < 48.0) return null
 
         var bestInliers = emptyList<AxisLabel>()
