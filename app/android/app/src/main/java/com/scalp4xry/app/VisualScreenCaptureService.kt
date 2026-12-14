@@ -71,6 +71,10 @@ class VisualScreenCaptureService : Service() {
         reader!!.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
             if (prefs().getBoolean("panel_visible", false)) {
+                prefs().edit()
+                    .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
+                    .putString("ohlc_status", "Panel menutupi grafik. Minimalkan panel untuk melanjutkan pembacaan OHLC visual.")
+                    .apply()
                 image.close()
                 return@setOnImageAvailableListener
             }
@@ -92,11 +96,16 @@ class VisualScreenCaptureService : Service() {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
         )
         analyzedFrames = 0
+        val panelVisible = prefs().getBoolean("panel_visible", false)
         prefs().edit()
             .putInt("analyzed_frames", 0)
-            .putString("capture_status", "Pembacaan visual aktif • 1 frame/detik")
+            .putString("capture_status", if (panelVisible)
+                "Panel terbuka • pembacaan visual dijeda"
+            else "Pembacaan visual aktif • 1 frame/detik")
             .putString("bubble_state", "READING")
-            .putString("ohlc_status", "Mendeteksi kandidat candle dari grafik. Nilai visual belum menjadi OHLC tervalidasi.")
+            .putString("ohlc_status", if (panelVisible)
+                "Tutup/minimalkan panel agar grafik tidak tertutup dan pembacaan visual dilanjutkan."
+            else "Mendeteksi kandidat candle dari grafik. Nilai visual belum menjadi OHLC tervalidasi.")
             .apply()
     }
 
