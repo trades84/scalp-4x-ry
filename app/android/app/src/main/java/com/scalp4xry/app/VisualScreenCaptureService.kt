@@ -70,6 +70,10 @@ class VisualScreenCaptureService : Service() {
         reader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2)
         reader!!.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+            if (prefs().getBoolean("panel_visible", false)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
             val now = System.currentTimeMillis()
             if (now - lastFrameStartedAt < 1_000L || !busy.compareAndSet(false, true)) {
                 image.close()
