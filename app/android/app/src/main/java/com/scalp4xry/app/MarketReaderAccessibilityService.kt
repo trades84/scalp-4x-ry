@@ -402,6 +402,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
         }
         val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
+        val panelVisible = visualPrefs.getBoolean("panel_visible", false)
         box.findViewWithTag<TextView>("visual_status")?.text = when {
             panelVisible -> "Panel terbuka • capture dijeda sementara"
             visualPrefs.getString("bubble_state", "IDLE") == "READING" ->
@@ -411,7 +412,6 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         }
         val lastFrameMs = visualPrefs.getLong("last_frame_ms", 0L)
         val frameAgeSeconds = if (lastFrameMs > 0L) ((System.currentTimeMillis() - lastFrameMs).coerceAtLeast(0L) / 1000L) else -1L
-        val panelVisible = visualPrefs.getBoolean("panel_visible", false)
         val frameAgeLabel = when {
             frameAgeSeconds < 0L -> " • Belum ada frame baru"
             frameAgeSeconds > 3L -> " • Snapshot kedaluwarsa: umur ${frameAgeSeconds} dtk"
