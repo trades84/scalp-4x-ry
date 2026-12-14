@@ -280,6 +280,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             tag = "status"
             setPadding(0, dp(10), 0, 0)
         })
+        val positionPrefs = getSharedPreferences("floating_layout", MODE_PRIVATE)
+        val defaultX = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
         val params = WindowManager.LayoutParams(
             dp(300), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -287,8 +289,11 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
-            y = dp(290)
+            // Restore the user's last panel position after minimize, service restart,
+            // and APK update. Clamp to the current display bounds.
+            x = positionPrefs.getInt("panel_x", defaultX).coerceIn(0, defaultX)
+            y = positionPrefs.getInt("panel_y", dp(290)).coerceIn(0,
+                (resources.displayMetrics.heightPixels - dp(180)).coerceAtLeast(0))
         }
         panelParams = params
         windowManager.addView(box, params)
@@ -328,6 +333,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                         params.x = (initialX + dx.toInt()).coerceIn(0, maxX)
                         params.y = (initialY + dy.toInt()).coerceIn(0, maxY)
                         runCatching { windowManager.updateViewLayout(panelView, params) }
+                        savePanelPosition(params.x, params.y)
                     }
                     true
                 }
@@ -384,8 +390,16 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             "$visualDetail\n$diagnostics\n$ohlcStatus. Sinyal tetap WAIT sampai validasi lengkap; eksekusi broker nonaktif."
     }
 
+    private fun savePanelPosition(x: Int, y: Int) {
+        getSharedPreferences("floating_layout", MODE_PRIVATE).edit()
+            .putInt("panel_x", x)
+            .putInt("panel_y", y)
+            .apply()
+    }
+
     private fun hidePanel() {
         val current = panel
+        panelParams?.let { savePanelPosition(it.x, it.y) }
         panel = null
         panelParams = null
         expanded = false
