@@ -33,43 +33,86 @@ internal object ChartOhlcExtractor {
         val top=max(0,(marks.first().y-45).toInt())
         val bottom=min(bitmap.height-1,(marks.last().y+45).toInt())
         if(bottom-top<70 || right-left<100) return Result(marks.size,0,null,"Area grafik tidak cukup.")
-        val columns=mutableListOf<Column>()
-        for(x in left until right step 2) {
-            val ys=ArrayList<Int>()
-            for(y in top..bottom step 2) if(isCandle(bitmap.getPixel(x,y))) ys.add(y)
-            if(ys.size>=2) columns.add(Column(x,ys.toIntArray()))
-        }
-        if(columns.isEmpty()) return Result(marks.size,0,null,"Piksel candle tidak ditemukan.")
-        val clusters=mutableListOf<MutableList<Column>>()
-        for(col in columns) {
-            val group=clusters.lastOrNull()
-            if(group==null || col.x-group.last().x>6) clusters.add(mutableListOf(col)) else group.add(col)
-        }
-        val candles=clusters.mapNotNull { group ->
-            if(group.size<2) return@mapNotNull null
-            val x1=group.first().x; val x2=group.last().x
-            if(x2-x1+1 !in 3..34) return@mapNotNull null
-            val ys=group.flatMap { it.ys.asIterable() }
-            val wickTop=ys.minOrNull() ?: return@mapNotNull null
-            val wickBottom=ys.maxOrNull() ?: return@mapNotNull null
-            val counts=mutableMapOf<Int,Int>()
-            group.forEach { col -> col.ys.forEach { y -> val bucket=(y/2)*2; counts[bucket]=(counts[bucket]?:0)+1 } }
-            val body=counts.filterValues { it>=max(2,(group.size*0.45).toInt()) }.keys.sorted()
-            if(body.size<2) return@mapNotNull null
-            val bodyTop=body.first(); val bodyBottom=body.last()+1
-            val color=bodyColor(bitmap,x1,x2,bodyTop,bodyBottom) ?: return@mapNotNull null
-            val high=cal.priceAt(wickTop.toDouble()); val low=cal.priceAt(wickBottom.toDouble())
-            val a=cal.priceAt(bodyTop.toDouble()); val b=cal.priceAt(bodyBottom.toDouble())
-            val bullish=color>0
-            val open=if(bullish)b else a
-            val close=if(bullish)a else b
-            if(!listOf(open,high,low,close).all { it.isFinite() && it>0.0 }) return@mapNotNull null
-            if(high+1e-9<max(open,close) || low-1e-9>min(open,close)) return@mapNotNull null
-            Candle((x1+x2)/2,open,high,low,close,bullish)
-        }
+        val roiLeft=(bitmap.width*0.01f).toInt().coerceAtLeast(0)
+        val roiRight=(axisLeft-5).coerceIn((bitmap.width*0.45f).toInt(),bitmap.width-1)
+        val roiTop=max(0,(marks.first().y-65).toInt())
+        val roiBottom=min(bitmap.height-1,(marks.last().y+65).toInt())
+        val candles=detectConnectedCandles(bitmap,roiLeft,roiRight,roiTop,roiBottom,cal)
+            .sortedBy { it.xCenter }
         val latest=candles.lastOrNull()
         return if(latest==null) Result(marks.size,0,null,"Sumbu terkalibrasi, tetapi candle belum terdeteksi konsisten.")
         else Result(marks.size,candles.size,latest,"Skala harga terkalibrasi; kandidat candle terdeteksi. Timestamp dan status candle tertutup masih wajib diverifikasi.")
+    }
+
+    private fun detectConnectedCandles(
+        bitmap:Bitmap,left:Int,right:Int,top:Int,bottom:Int,cal:Calibration
+    ):List<Candle> {
+        val w=right-left+1
+        val h=bottom-top+1
+        if(w<20 || h<30) return emptyList()
+        val mask=BooleanArray(w*h)
+        for(y in 0 until h) for(x in 0 until w) {
+            mask[y*w+x]=isCandle(bitmap.getPixel(left+x,top+y))
+        }
+        val visited=BooleanArray(w*h)
+        val queue=IntArray(w*h)
+        val found=mutableListOf<Candle>()
+        for(seed in mask.indices) {
+            if(!mask[seed] || visited[seed]) continue
+            var head=0
+            var tail=0
+            queue[tail++]=seed
+            visited[seed]=true
+            var minX=w; var maxX=0; var minY=h; var maxY=0
+            var green=0; var red=0; var pixels=0
+            val rowCounts=HashMap<Int,Int>()
+            while(head<tail) {
+                val index=queue[head++]
+                val x=index%w
+                val y=index/w
+                pixels++
+                minX=min(minX,x); maxX=max(maxX,x)
+                minY=min(minY,y); maxY=max(maxY,y)
+                rowCounts[y]=(rowCounts[y]?:0)+1
+                val color=bitmap.getPixel(left+x,top+y)
+                val rr=(color shr 16) and 255
+                val gg=(color shr 8) and 255
+                val bb=color and 255
+                if(gg>105 && gg>rr*1.28 && gg>bb*1.12) green++
+                if(rr>145 && rr>gg*1.28 && rr>bb*1.15) red++
+                for(dy in -1..1) for(dx in -1..1) {
+                    if(dx==0 && dy==0) continue
+                    val nx=x+dx; val ny=y+dy
+                    if(nx !in 0 until w || ny !in 0 until h) continue
+                    val ni=ny*w+nx
+                    if(mask[ni] && !visited[ni]) {
+                        visited[ni]=true
+                        if(tail<queue.size) queue[tail++]=ni
+                    }
+                }
+            }
+            val cw=maxX-minX+1
+            val ch=maxY-minY+1
+            if(pixels<6 || cw !in 2..18 || ch !in 6..240 || ch<cw) continue
+            val dominant=max(green,red)
+            if(dominant<5 || min(green,red).toDouble()/dominant>0.22) continue
+            val bodyThreshold=max(2,(cw*0.35).toInt())
+            val bodyRows=rowCounts.filterValues { it>=bodyThreshold }.keys.sorted()
+            if(bodyRows.isEmpty()) continue
+            val bodyTop=bodyRows.first()
+            val bodyBottom=bodyRows.last()+1
+            val high=cal.priceAt((top+minY).toDouble())
+            val low=cal.priceAt((top+maxY).toDouble())
+            val edgeA=cal.priceAt((top+bodyTop).toDouble())
+            val edgeB=cal.priceAt((top+bodyBottom).toDouble())
+            val bullish=green>red
+            val open=if(bullish) edgeB else edgeA
+            val close=if(bullish) edgeA else edgeB
+            if(!listOf(open,high,low,close).all { it.isFinite() && it>0.0 }) continue
+            if(high+1e-9<max(open,close) || low-1e-9>min(open,close)) continue
+            found.add(Candle(left+(minX+maxX)/2,open,high,low,close,bullish))
+        }
+        return found
     }
 
     private fun calibrate(m:List<Mark>):Calibration? {
