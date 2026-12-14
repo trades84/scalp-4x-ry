@@ -1,0 +1,8 @@
+[project]
+name = "scalp-4x-ry"
+version = "0.1.0"
+description = "Deterministic M1 candle engine for SCALP 4X RY"
+requires-python = ">=3.11"
+
+[tool.unittest]
+start-directory = "tests"
