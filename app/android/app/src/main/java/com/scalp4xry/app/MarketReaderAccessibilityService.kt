@@ -25,6 +25,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var bubble: TextView? = null
     private var panel: LinearLayout? = null
     private var expanded = false
+    private var fullScreen = false
+    private var panelParams: WindowManager.LayoutParams? = null
     private var latestText = "Menunggu teks market yang dapat diakses."
     private val targetPackage = "com.stockity.trading"
 
@@ -139,8 +141,15 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(label("SCALP 4X RY", 16f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label(if (fullScreen) "↙" else "⛶", 20f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Ubah ukuran panel"
+            tag = "panel_size"
+            setOnClickListener { togglePanelSize() }
+        }, LinearLayout.LayoutParams(dp(40), dp(36)))
         header.addView(label("−", 24f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            contentDescription = "Minimalkan panel ke gelembung"
             setOnClickListener { hidePanel() }
         }, LinearLayout.LayoutParams(dp(36), dp(36)))
         box.addView(header)
@@ -164,9 +173,36 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.END
             x = dp(12); y = dp(290)
         }
+        panelParams = params
         windowManager.addView(box, params)
         panel = box
         expanded = true
+        fullScreen = false
+    }
+
+    private fun togglePanelSize() {
+        val box = panel ?: return
+        val params = panelParams ?: return
+        fullScreen = !fullScreen
+        if (fullScreen) {
+            params.width = WindowManager.LayoutParams.MATCH_PARENT
+            params.height = WindowManager.LayoutParams.MATCH_PARENT
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = 0
+            params.y = 0
+            box.background = rounded(0xFF0B1020.toInt(), 0f)
+            box.setPadding(dp(20), dp(20), dp(20), dp(20))
+        } else {
+            params.width = dp(300)
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT
+            params.gravity = Gravity.TOP or Gravity.END
+            params.x = dp(12)
+            params.y = dp(290)
+            box.background = rounded(0xF0182033.toInt(), 18f)
+            box.setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        box.findViewWithTag<TextView>("panel_size")?.text = if (fullScreen) "↙" else "⛶"
+        windowManager.updateViewLayout(box, params)
     }
 
     private fun refreshPanel() {
@@ -179,7 +215,9 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private fun hidePanel() {
         panel?.let { windowManager.removeView(it) }
         panel = null
+        panelParams = null
         expanded = false
+        fullScreen = false
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
