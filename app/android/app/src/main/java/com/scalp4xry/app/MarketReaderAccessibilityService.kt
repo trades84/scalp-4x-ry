@@ -104,8 +104,6 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         val view = bubble ?: return
         val prefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
         val state = prefs.getString("bubble_state", "IDLE") ?: "IDLE"
-        val captureActive = state == "READING" || state == "CALIBRATION_DONE"
-        if (captureActive && expanded) hidePanel()
         val color = when (state) {
             "READING" -> 0xFF2878D0.toInt()
             "CALIBRATION_DONE" -> 0xFFFFA726.toInt()
@@ -236,7 +234,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(label("SCALP 4X RY", 16f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val panelTitle = label("SCALP 4X RY", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Geser bagian ini untuk memindahkan panel"
+        }
+        header.addView(panelTitle, LinearLayout.LayoutParams(0, dp(44), 1f))
+        attachPanelDrag(panelTitle)
         header.addView(label(if (fullScreen) "↙" else "⛶", 20f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             contentDescription = "Ubah ukuran panel"
@@ -247,7 +250,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             gravity = Gravity.CENTER
             contentDescription = "Minimalkan panel ke gelembung"
             setOnClickListener { hidePanel() }
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        }, LinearLayout.LayoutParams(dp(54), dp(48)))
         box.addView(header)
         box.addView(label("PEMBACA MARKET • READ ONLY", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label("BUY  —     SELL  —     WAIT", 15f, 0xFFFFC078.toInt(), true).apply {
@@ -279,6 +282,44 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         panel = box
         expanded = true
         fullScreen = false
+    }
+
+    private fun attachPanelDrag(handle: View) {
+        var downRawX = 0f
+        var downRawY = 0f
+        var initialX = 0
+        var initialY = 0
+        var dragging = false
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        handle.setOnTouchListener { view, event ->
+            val params = panelParams
+            if (params == null || fullScreen) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX; downRawY = event.rawY
+                    initialX = params.x; initialY = params.y; dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
+                    if (dragging) {
+                        val metrics = resources.displayMetrics
+                        val panelView = panel ?: return@setOnTouchListener true
+                        val maxX = (metrics.widthPixels - panelView.width).coerceAtLeast(0)
+                        val maxY = (metrics.heightPixels - panelView.height).coerceAtLeast(0)
+                        params.x = (initialX - dx.toInt()).coerceIn(0, maxX)
+                        params.y = (initialY + dy.toInt()).coerceIn(0, maxY)
+                        runCatching { windowManager.updateViewLayout(panelView, params) }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> { if (!dragging) view.performClick(); true }
+                MotionEvent.ACTION_CANCEL -> { dragging = false; true }
+                else -> true
+            }
+        }
     }
 
     private fun togglePanelSize() {
