@@ -119,9 +119,15 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(result.outcome, MarketOutcome.WIN)
 
     def test_wait_signal_is_not_a_trade_win_or_loss(self):
+        from dataclasses import replace
+        from signals.decision import DecisionResult
+        wait_record = replace(self.record, decision=DecisionResult(
+            self.record.candle_id, Signal.WAIT, 55, 45, 10, 2,
+            ("trend_direction", "momentum"), "WAIT fixture"
+        ))
         with self.assertRaises(ValueError):
             OutcomeEvaluator().evaluate(
-                self.record, self.future(2, self.record.entry_reference_price),
+                wait_record, self.future(2, self.record.entry_reference_price),
                 horizon_candles=2, now=datetime(2026, 1, 1, 12, tzinfo=UTC)
             )
 
