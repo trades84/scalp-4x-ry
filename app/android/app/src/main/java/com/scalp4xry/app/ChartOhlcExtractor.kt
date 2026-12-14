@@ -84,6 +84,8 @@ internal object ChartOhlcExtractor {
 
     private fun parsePrice(raw:String):Double? {
         val token=Regex("[-+]?[0-9][0-9.,]*").find(raw)?.value ?: return null
+        val decimalPart=token.substringAfterLast('.', token.substringAfterLast(',', ""))
+        if(decimalPart.length<4) return null
         val normalized=when {
             token.contains(',') && token.contains('.') -> if(token.lastIndexOf(',')>token.lastIndexOf('.')) token.replace(".","").replace(',','.') else token.replace(",","")
             token.contains(',')->token.replace(',','.')
