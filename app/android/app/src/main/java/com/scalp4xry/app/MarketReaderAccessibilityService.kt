@@ -29,10 +29,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var expanded = false
     private var fullScreen = false
     private var panelParams: WindowManager.LayoutParams? = null
-    private var latestText = "Menunggu teks market yang dapat diakses."
+    private var latestText = "Menunggu informasi instrumen dan timeframe."
     private var latestValues: List<String> = emptyList()
     private var latestOhlc: VisibleM1Ohlc? = null
-    private var ohlcStatus = "OHLC M1 belum terbaca."
+    private var latestAsset = "Belum terbaca"
+    private var latestTimeframe = "Belum terbaca"
+    private var ohlcStatus = "OHLC M1 belum tervalidasi."
     private val targetPackage = "com.stockity.trading"
 
     override fun onServiceConnected() {
@@ -57,11 +59,22 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         collectVisibleText(root, values, 0)
         if (values.isNotEmpty()) {
             latestValues = values.distinct()
-            latestText = latestValues.take(18).joinToString(" • ")
+            latestAsset = latestValues.firstOrNull {
+                it.contains("Crypto IDX", ignoreCase = true) ||
+                    it.contains("Crypto", ignoreCase = true)
+            }?.trim() ?: "Nama aset belum terbaca"
+            latestTimeframe = latestValues.firstOrNull {
+                it.trim().matches(Regex("(?i)(1m|m1)"))
+            }?.trim()?.uppercase() ?: "Timeframe belum terbaca"
+
+            // Keep the panel focused on chart context. Account balance, deposit,
+            // expiry, notifications and order controls are intentionally omitted.
+            latestText = "Aset: $latestAsset • Timeframe: $latestTimeframe"
             val parsed = VisibleOhlcParser.parse(latestValues)
             latestOhlc = parsed.getOrNull()
-            ohlcStatus = latestOhlc?.let { "OHLC M1 tervalidasi secara lokal: ${it.openTime}" }
-                ?: "OHLC M1 belum tervalidasi: ${parsed.exceptionOrNull()?.message ?: "label belum lengkap"}"
+            ohlcStatus = latestOhlc?.let {
+                "OHLC M1 tervalidasi secara lokal: ${it.openTime}"
+            } ?: "OHLC M1 belum tersedia dari teks layar: ${parsed.exceptionOrNull()?.message ?: "label OHLC tidak lengkap"}"
             refreshPanel()
         }
     }
@@ -199,10 +212,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             tag = "decision"
             setPadding(0, dp(10), 0, dp(8))
         })
-        box.addView(label("Data teks Stockity yang terbaca:", 11f, 0xFF9AAAC3.toInt(), false))
-        box.addView(label(latestText, 11f, Color.WHITE, false).apply { tag = "market_text" })
-        box.addView(label("OHLC: belum tervalidasi", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
-        box.addView(label("Skor belum dihitung • sinyal tetap WAIT sampai seluruh validasi feed selesai", 10f, 0xFFFFC078.toInt(), false).apply {
+        box.addView(label("KONTEKS CHART", 10f, 0xFF9AAAC3.toInt(), true))
+        box.addView(label(latestText, 12f, Color.WHITE, true).apply { tag = "market_text" })
+        box.addView(label("OHLC M1: menunggu data candle lengkap", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
+        box.addView(label("Harga pada sumbu chart bukan data OHLC. Tanpa Open, High, Low, Close, waktu candle, dan status candle tertutup, sinyal tetap WAIT.", 10f, 0xFFFFC078.toInt(), false).apply {
             tag = "status"
             setPadding(0, dp(10), 0, 0)
         })
