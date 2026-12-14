@@ -158,8 +158,11 @@ class VisualScreenCaptureService : Service() {
                 val visual = ChartOhlcExtractor.extract(bitmap, result.textBlocks.flatMap { it.lines })
                 val candidate = visual.latest
                 val candidateText = candidate?.let {
-                    "Kandidat visual (belum tervalidasi): O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
-                } ?: "Belum ada kandidat OHLC visual yang konsisten"
+                    "OHLC visual terbaru: O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
+                } ?: "OHLC visual belum dapat dihitung: bentuk candle/skala harga belum lolos pemeriksaan"
+                val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
+                    "x=${candle.xCenter} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
+                }
                 analyzedFrames += 1
                 val status = "Pembacaan visual aktif • 1 frame/detik"
                 val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; belum dipakai untuk sinyal sampai skala harga, pemisahan body/wick, identitas M1, dan batas candle tertutup lolos validasi visual."
@@ -171,6 +174,8 @@ class VisualScreenCaptureService : Service() {
                     .putInt("axis_price_labels", visual.axisMarks)
                     .putInt("detected_candle_candidates", visual.detectedCandles)
                     .putString("visual_ohlc_candidate", candidateText)
+                    .putString("visual_ohlc_series", candleSeries)
+                    .putInt("visual_ohlc_count", visual.candles.size)
                     .putLong("last_frame_ms", System.currentTimeMillis())
                     .putInt("analyzed_frames", analyzedFrames)
                     .putString("ohlc_status", detail)
