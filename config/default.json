@@ -1,0 +1,20 @@
+{
+  "project": "SCALP 4X RY",
+  "timeframe": "M1",
+  "score_range": [0, 100],
+  "weights": {
+    "trend_direction": 30,
+    "price_action": 25,
+    "momentum": 25,
+    "candlestick_confirmation": 20
+  },
+  "decision": {
+    "minimum_score": 70,
+    "minimum_score_margin": 15,
+    "minimum_aligned_factors": 3,
+    "require_closed_candle": true,
+    "invalid_data_action": "WAIT"
+  },
+  "status": "provisional_unvalidated",
+  "live_execution_enabled": false
+}
