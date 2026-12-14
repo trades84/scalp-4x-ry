@@ -101,7 +101,7 @@ internal object ChartOhlcExtractor {
                 if (kind > 0) green++ else red++
             }
             if (count < 2 || max(green, red) < 2) continue
-            if (min(green, red).toDouble() / max(green, red) > 0.80) continue
+            if (min(green, red).toDouble() / max(green, red) > 0.45) continue
             columns.add(PixelColumn(x, ys.copyOf(count), green, red))
         }
         if (columns.isEmpty()) return emptyList()
@@ -117,7 +117,7 @@ internal object ChartOhlcExtractor {
             val minY = run.minOf { it.minY }
             val maxY = run.maxOf { it.maxY }
             val candleHeight = maxY - minY + 1
-            if (candleWidth !in 2..16 || candleHeight !in 5..height) { run.clear(); return }
+            if (candleWidth !in 2..10 || candleHeight !in 5..height) { run.clear(); return }
 
             val rowCounts = IntArray(height)
             for (column in run) for (y in column.ys) rowCounts[y]++
@@ -167,9 +167,10 @@ internal object ChartOhlcExtractor {
             val overlapBottom = min(previous.maxY, column.maxY)
             val overlap = (overlapBottom - overlapTop + 1).coerceAtLeast(0)
             val shorterSpan = min(previous.maxY - previous.minY + 1, column.maxY - column.minY + 1).coerceAtLeast(1)
-            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.55
+            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.70
             val sameDirection = previous.direction == column.direction
-            if (sameDirection && (gap == 1 || (gap == 2 && spansOverlap)) && column.x - run.first().x + 1 <= 16) {
+            // A 2-pixel horizontal gap is treated as a candle boundary; overlapping wicks must not merge adjacent candles.
+            if (sameDirection && gap == 1 && spansOverlap && column.x - run.first().x + 1 <= 10) {
                 run.add(column)
             } else {
                 flush()
