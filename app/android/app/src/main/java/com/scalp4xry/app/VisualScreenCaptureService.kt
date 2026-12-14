@@ -128,6 +128,33 @@ class VisualScreenCaptureService : Service() {
                     Regex("(?i)\\b(1m|m1)\\b").containsMatchIn(it) ||
                     Regex("[0-9][,.][0-9]{4,}").containsMatchIn(it)
                 }.take(12)
+                val marketPrefs = prefs()
+                val marketAsset = marketPrefs.getString("market_asset", "Belum terbaca") ?: "Belum terbaca"
+                val marketTimeframe = marketPrefs.getString("market_timeframe", "Belum terbaca") ?: "Belum terbaca"
+                val marketKey = marketPrefs.getString("market_context_key", "") ?: ""
+                val previousMarketKey = marketPrefs.getString("last_visual_market_context", "") ?: ""
+                if (marketKey.isBlank() || marketAsset == "Nama aset belum terbaca" ||
+                    marketTimeframe == "Timeframe belum terbaca") {
+                    marketPrefs.edit()
+                        .putString("visual_ohlc_candidate", "Kandidat ditahan: identitas market/timeframe belum terbaca")
+                        .putString("ohlc_status", "Menunggu identitas aset dan timeframe yang terbaca jelas.")
+                        .apply()
+                    return@addOnSuccessListener
+                }
+                if (marketKey != previousMarketKey) {
+                    analyzedFrames = 0
+                    marketPrefs.edit()
+                        .putString("last_visual_market_context", marketKey)
+                        .putString("visual_ohlc_candidate", "Market berubah ke $marketAsset • $marketTimeframe; kalibrasi ulang")
+                        .putLong("last_frame_ms", 0L)
+                        .putInt("analyzed_frames", 0)
+                        .putInt("axis_price_labels", 0)
+                        .putInt("detected_candle_candidates", 0)
+                        .putInt("candle_color_columns", 0)
+                        .putString("ohlc_status", "Identitas market berubah. Data market sebelumnya dibuang; kalibrasi harga dimulai ulang.")
+                        .apply()
+                    return@addOnSuccessListener
+                }
                 val visual = ChartOhlcExtractor.extract(bitmap, result.textBlocks.flatMap { it.lines })
                 val candidate = visual.latest
                 val candidateText = candidate?.let {
