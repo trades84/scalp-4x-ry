@@ -53,10 +53,20 @@ internal object ChartOhlcExtractor {
 
         val calibration = calibrate(marks) ?: return Result(
             marks.size, pixelCandles.size, null,
-            "Bentuk candle terdeteksi, tetapi skala harga kanan tidak konsisten."
+            "Kalibrasi ditolak: minimal tiga label harga harus membentuk skala linear yang konsisten."
         )
 
+        // A valid linear fit is not enough if it relies on extrapolating far
+        // beyond the labelled price-axis region. Reject such frames.
+        val axisMinY = marks.minOf { it.y }
+        val axisMaxY = marks.maxOf { it.y }
+        val axisSpan = (axisMaxY - axisMinY).coerceAtLeast(1.0)
+        val allowedTop = axisMinY - axisSpan * 0.12
+        val allowedBottom = axisMaxY + axisSpan * 0.12
         val candles = pixelCandles.mapNotNull { px ->
+            if (px.highY < allowedTop || px.lowY > allowedBottom) return@mapNotNull null
+            if (px.bodyTopY > px.bodyBottomY || px.bodyTopY < px.highY - 2 ||
+                px.bodyBottomY > px.lowY + 2) return@mapNotNull null
             val high = calibration.priceAt(px.highY.toDouble())
             val low = calibration.priceAt(px.lowY.toDouble())
             val bodyTop = calibration.priceAt(px.bodyTopY.toDouble())
@@ -65,17 +75,29 @@ internal object ChartOhlcExtractor {
             val close = if (px.bullish) bodyTop else bodyBottom
             val values = listOf(open, high, low, close)
             if (!values.all { it.isFinite() && it > 0.0 }) return@mapNotNull null
-            if (high + 1e-10 < max(open, close) || low - 1e-10 > min(open, close)) return@mapNotNull null
+            val tolerance = max(abs(high - low) * 0.015, abs(calibration.slope) * 2.0)
+            if (high + tolerance < max(open, close) || low - tolerance > min(open, close)) return@mapNotNull null
+            if (high < low) return@mapNotNull null
             Candle(px.xCenter, open, high, low, close, px.bullish)
         }.sortedBy { it.xCenter }
 
         if (candles.size < 8) {
             return Result(marks.size, candles.size, null,
-                "Ada ${pixelCandles.size} bentuk candle, tetapi hanya ${candles.size} konsisten dengan skala harga. OHLC ditahan.")
+                "Validasi geometri menolak hasil: hanya ${candles.size}/${pixelCandles.size} candle konsisten dengan wick, body, dan area kalibrasi. OHLC ditahan.")
         }
+
+        // Reject implausible horizontal spacing: a merged candle or a large
+        // chart gap makes candle-to-minute sequencing unsafe.
+        val gaps = candles.zipWithNext { a, b -> b.xCenter - a.xCenter }
+        val medianGap = gaps.sorted().let { it[it.size / 2].toDouble() }
+        if (medianGap < 2.0 || gaps.any { it < medianGap * 0.45 || it > medianGap * 2.8 }) {
+            return Result(marks.size, candles.size, null,
+                "Urutan candle visual tidak beraturan; kemungkinan ada candle tergabung/terlewat. OHLC ditahan.")
+        }
+
         return Result(
             marks.size, candles.size, candles.last(),
-            "Deteksi candle dan kalibrasi sumbu menghasilkan kandidat OHLC. Simbol, waktu M1, dan status candle tertutup tetap wajib diverifikasi."
+            "Kandidat visual lolos pemeriksaan geometri dan skala. Ini belum membuktikan identitas waktu M1 atau OHLC sebenarnya; wajib dibandingkan dengan chart sebelum dipakai."
         )
     }
 
