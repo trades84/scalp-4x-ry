@@ -2,7 +2,7 @@
 
 Four-factor M1 scalping research and signal-analysis project.
 
-> Status: Build 1 candle engine, Build 2 provider-neutral feed contract/synchronizer, Build 3 four-factor baselines, and the Price Action + SNR enhancement are implemented. No live market-data provider, weighted scoring engine, decision engine, or order execution is connected.
+> Status: M1 candle engine, provider-neutral feed contract/synchronizer, four factor evaluators including Price Action + SNR, locked weighted scoring, and BUY/SELL/WAIT decision gates are implemented. No live market-data provider, dashboard, signal ledger, or broker order execution is connected.
 
 ## Isolation guarantee
 
@@ -20,7 +20,7 @@ This repository is independent from the existing Stockity bot. Do not copy, modi
 | Score range | 0–100 |
 | Decisions | BUY / SELL / WAIT |
 
-Weights and decision thresholds remain provisional until approved and validated. Factor scores are directional heuristic scores, not probabilities of profit.
+Weights are locked to the allocation above. Factor scores are directional heuristic scores, not probabilities of profit.
 
 ## Modules
 
@@ -31,8 +31,8 @@ Weights and decision thresholds remain provisional until approved and validated.
 - `docs/`: architecture and engineering decisions
 - `engine/`: M1 candle validation, sequencing, and immutable snapshots
 - `factors/`: four independent evaluators, including Price Action + SNR
-- `scoring/`: weighted score aggregation (planned)
-- `signals/`: decision gates and signal lifecycle (planned)
+- `scoring/`: locked weighted score aggregation
+- `signals/`: deterministic BUY/SELL/WAIT decision gates
 - `tests/`: unit, integration, and regression tests
 - `.github/workflows/`: automated Python tests
 
@@ -41,17 +41,17 @@ Weights and decision thresholds remain provisional until approved and validated.
 1. All four factors in an evaluation consume the same immutable, closed M1 history snapshot and candle ID.
 2. Reject stale, incomplete, duplicated, or out-of-order candle data.
 3. Do not emit a signal from a high factor score alone; all decision gates must pass.
-4. Keep individual factor outputs and BUY/SELL evidence independently auditable.
+4. Keep individual factor outputs and BUY/SELL weighted contributions independently auditable.
 5. Never commit API keys, passwords, tokens, or private account data.
-6. Do not enable live order execution until independently tested and explicitly approved.
+6. Do not enable live order execution; this project currently produces analysis decisions only.
 7. Changes to agreed factor definitions, weights, or decision thresholds require explicit authorization.
 
 ## Milestones
 
-1. M1 candle data contract, validation, and synchronization — implemented; external provider connection remains pending.
-2. Four factor evaluators — implemented; Price Action includes causal SNR zones. Predictive validation remains pending.
-3. Weighted scoring and BUY/SELL/WAIT decision engine — next.
-4. Dashboard, history, and outcome evaluation.
+1. M1 candle data contract and synchronization — implemented; external provider connection remains pending.
+2. Four factor evaluators including Price Action + SNR — implemented; predictive validation remains pending.
+3. Weighted scoring and BUY/SELL/WAIT decision engine — implemented; live market data and demo validation remain pending.
+4. Dashboard, signal history, and outcome evaluation — next.
 5. CI, reproducible builds, and release automation.
 
-See [docs/architecture.md](docs/architecture.md), [datafeed/README.md](datafeed/README.md), and [factors/README.md](factors/README.md).
+See [docs/architecture.md](docs/architecture.md), [datafeed/README.md](datafeed/README.md), [factors/README.md](factors/README.md), [scoring/README.md](scoring/README.md), and [signals/README.md](signals/README.md).
