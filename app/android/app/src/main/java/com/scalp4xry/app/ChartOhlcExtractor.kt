@@ -146,7 +146,9 @@ internal object ChartOhlcExtractor {
             // A candle body is wider than its one-pixel wick. Use a strict majority
             // of the candle columns; narrow 1–2 px detections are rejected above
             // because body and wick cannot be separated reliably at that width.
-            val bodyThreshold = max(2, kotlin.math.ceil(run.size * 0.65).toInt())
+            // Anti-aliased candle fills can leave only half the columns fully saturated.
+            // A 65% threshold discarded genuine narrow bodies on the 900px capture.
+            val bodyThreshold = max(2, kotlin.math.ceil(run.size * 0.45).toInt())
             val bodyRows = (minY..maxY).filter { rowCounts[it] >= bodyThreshold }
             if (bodyRows.isEmpty()) { run.clear(); return }
 
@@ -193,10 +195,11 @@ internal object ChartOhlcExtractor {
             val overlapBottom = min(previous.maxY, column.maxY)
             val overlap = (overlapBottom - overlapTop + 1).coerceAtLeast(0)
             val shorterSpan = min(previous.maxY - previous.minY + 1, column.maxY - column.minY + 1).coerceAtLeast(1)
-            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.70
+            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.55
             val sameDirection = previous.direction == column.direction
             // A 2-pixel horizontal gap is treated as a candle boundary; overlapping wicks must not merge adjacent candles.
-            if (sameDirection && gap == 1 && spansOverlap && column.x - run.first().x + 1 <= 10) {
+            // Permit one missing anti-aliased column inside a candle, while limiting width and overlap.
+            if (sameDirection && gap in 1..2 && spansOverlap && column.x - run.first().x + 1 <= 10) {
                 run.add(column)
             } else {
                 flush()
