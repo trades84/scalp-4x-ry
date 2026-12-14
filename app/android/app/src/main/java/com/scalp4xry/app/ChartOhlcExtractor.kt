@@ -44,7 +44,7 @@ internal object ChartOhlcExtractor {
         val pixelCandles = detectCandlePixels(bitmap, roiLeft, roiRight, plotTop, plotBottom)
         if (pixelCandles.size < 8) {
             return Result(marks.size, pixelCandles.size, null,
-                "Hanya \${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.")
+                "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.")
         }
         if (marks.size < 3) {
             return Result(marks.size, pixelCandles.size, null,
@@ -71,7 +71,7 @@ internal object ChartOhlcExtractor {
 
         if (candles.size < 8) {
             return Result(marks.size, candles.size, null,
-                "Ada \${pixelCandles.size} bentuk candle, tetapi hanya \${candles.size} konsisten dengan skala harga. OHLC ditahan.")
+                "Ada ${pixelCandles.size} bentuk candle, tetapi hanya ${candles.size} konsisten dengan skala harga. OHLC ditahan.")
         }
         return Result(
             marks.size, candles.size, candles.last(),
