@@ -234,18 +234,27 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val panelTitle = label("SCALP 4X RY", 16f, Color.WHITE, true).apply {
+        val panelTitle = label("SCALP 4X RY     ⠿", 16f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER_VERTICAL
-            contentDescription = "Geser bagian ini untuk memindahkan panel"
+            minHeight = dp(56)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Pegangan geser panel SCALP 4X RY"
         }
-        header.addView(panelTitle, LinearLayout.LayoutParams(0, dp(44), 1f))
-        attachPanelDrag(header)
+        header.addView(panelTitle, LinearLayout.LayoutParams(0, dp(56), 1f))
+        // Attach the drag listener to the wide title handle itself, not its
+        // parent row; child buttons must remain independently tappable.
+        attachPanelDrag(panelTitle)
         header.addView(label(if (fullScreen) "↙" else "⛶", 20f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(52)
+            isClickable = true
+            isFocusable = true
             contentDescription = "Ubah ukuran panel"
             tag = "panel_size"
             setOnClickListener { togglePanelSize() }
-        }, LinearLayout.LayoutParams(dp(44), dp(42)))
+        }, LinearLayout.LayoutParams(dp(48), dp(52)))
         header.addView(label("−", 24f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             minWidth = dp(64)
