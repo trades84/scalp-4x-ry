@@ -147,9 +147,10 @@ class PriceActionFactor:
 
     def evaluate(self, context: FactorContext) -> FactorResult:
         candles = context.candles
-        required = max(self.breakout_lookback + 1,
-                       self.swing_left + self.swing_right + 2,
-                       self.atr_period + 1)
+        # Preserve the project's established 13-candle shared evaluation window.
+        # ATR uses the available trailing sample when fewer than 15 candles exist.
+        required = max(13, self.breakout_lookback + 1,
+                       self.swing_left + self.swing_right + 2)
         if len(candles) < required:
             raise ValueError(f"price_action_plus_snr requires at least {required} closed M1 candles")
         current = candles[-1]
