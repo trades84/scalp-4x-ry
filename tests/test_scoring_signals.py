@@ -2,7 +2,8 @@ import unittest
 
 from factors.base import FactorResult
 from scoring.engine import DEFAULT_WEIGHTS, WeightedScoringEngine
-from signals.decision import DecisionConfig, Signal, SignalDecisionEngine
+from signals import DecisionConfig, Signal, SignalDecisionEngine
+from scoring import WeightedScoringEngine as PublicWeightedScoringEngine
 
 
 def result(name, direction):
@@ -17,6 +18,11 @@ def result(name, direction):
 
 
 class WeightedScoringTests(unittest.TestCase):
+    def test_public_package_exports_are_available(self):
+        self.assertIs(PublicWeightedScoringEngine, WeightedScoringEngine)
+        self.assertIsNotNone(DecisionConfig)
+        self.assertIsNotNone(SignalDecisionEngine)
+
     def setUp(self):
         self.engine = WeightedScoringEngine()
         self.results = [
