@@ -10,7 +10,7 @@ from .adapter import normalize_payload
 
 class CandleSynchronizer:
     """Owns the canonical ingestion path used by all downstream evaluators.
-n    Feed payloads are accepted once; factors receive one shared history snapshot.
+    Feed payloads are accepted once; factors receive one shared history snapshot.
     """
 
     def __init__(self, max_age_seconds: float = 90.0) -> None:
