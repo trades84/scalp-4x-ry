@@ -77,6 +77,44 @@ object AppUpdater {
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "scalp-4x-ry-${update.versionCode}.apk")
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val id = manager.enqueue(request)
-        Toast.makeText(context, "Pembaruan sedang diunduh. Buka notifikasi setelah selesai untuk memasang.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Pembaruan diunduh. Pemasang Android akan dibuka setelah selesai.", Toast.LENGTH_LONG).show()
+
+        Thread {
+            var finished = false
+            repeat(300) {
+                if (finished) return@Thread
+                val query = DownloadManager.Query().setFilterById(id)
+                manager.query(query)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                        when (cursor.getInt(statusIndex)) {
+                            DownloadManager.STATUS_SUCCESSFUL -> {
+                                finished = true
+                                val apkUri = manager.getUriForDownloadedFile(id)
+                                if (apkUri != null) {
+                                    val install = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(install)
+                                } else {
+                                    android.os.Handler(context.mainLooper).post {
+                                        Toast.makeText(context, "Unduhan selesai, tetapi file APK tidak ditemukan.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            DownloadManager.STATUS_FAILED -> {
+                                finished = true
+                                android.os.Handler(context.mainLooper).post {
+                                    Toast.makeText(context, "Unduhan gagal. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!finished) Thread.sleep(1000)
+            }
+        }.start()
     }
 }
