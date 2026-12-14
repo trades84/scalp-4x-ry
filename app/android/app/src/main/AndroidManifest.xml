@@ -5,6 +5,18 @@
         android:label="SCALP 4X RY"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <service
+            android:name=".MarketReaderAccessibilityService"
+            android:label="SCALP 4X RY Market Reader"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/market_reader_config" />
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true">
