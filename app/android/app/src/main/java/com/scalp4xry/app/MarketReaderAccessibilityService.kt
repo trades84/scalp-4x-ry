@@ -84,6 +84,11 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             // Keep the panel focused on chart context. Account balance, deposit,
             // expiry, notifications and order controls are intentionally omitted.
             latestText = "Aset: $latestAsset • Timeframe: $latestTimeframe"
+            getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
+                .putString("market_asset", latestAsset)
+                .putString("market_timeframe", latestTimeframe)
+                .putString("market_context_key", "$latestAsset|$latestTimeframe")
+                .apply()
             val parsed = VisibleOhlcParser.parse(latestValues)
             latestOhlc = parsed.getOrNull()
             ohlcStatus = latestOhlc?.let {
