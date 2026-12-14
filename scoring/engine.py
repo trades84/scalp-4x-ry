@@ -49,6 +49,8 @@ class WeightedScoringEngine:
             raise ValueError("each factor weight must be a finite positive number")
         if abs(sum(selected.values()) - 100.0) > 1e-9:
             raise ValueError("factor weights must sum to exactly 100")
+        if selected != DEFAULT_WEIGHTS:
+            raise ValueError("approved factor weights are locked and cannot be changed")
         self.weights = selected
 
     def evaluate(self, results: Iterable[FactorResult]) -> WeightedScore:
