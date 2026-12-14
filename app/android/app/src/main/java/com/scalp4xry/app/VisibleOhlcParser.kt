@@ -69,8 +69,19 @@ internal object VisibleOhlcParser {
             "Waktu buka candle tidak tepat pada batas menit"
         }
 
-        val closed = fields["is_closed"]?.equals("true", ignoreCase = true) == true ||
-            fields["status"]?.equals("closed", ignoreCase = true) == true
+        val closedFlag = fields["is_closed"]?.lowercase()
+        val candleStatus = fields["status"]?.lowercase()
+        require(closedFlag == null || closedFlag == "true" || closedFlag == "false") {
+            "Status is_closed tidak valid"
+        }
+        require(candleStatus == null || candleStatus == "closed" || candleStatus == "open") {
+            "Status candle tidak dikenal"
+        }
+        require(!(closedFlag == "true" && candleStatus == "open") &&
+            !(closedFlag == "false" && candleStatus == "closed")) {
+            "Status penutupan candle saling bertentangan"
+        }
+        val closed = closedFlag == "true" || candleStatus == "closed"
         require(closed) { "Candle belum dinyatakan tertutup" }
         require(required("timeframe").uppercase() == "M1") { "Timeframe bukan M1" }
 
