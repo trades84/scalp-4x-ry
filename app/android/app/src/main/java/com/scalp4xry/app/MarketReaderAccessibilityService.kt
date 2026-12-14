@@ -117,10 +117,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         if (state == "READING") {
             val started = prefs.getLong("calibration_started_at", 0L)
             val elapsed = ((System.currentTimeMillis() - started).coerceAtLeast(0L) / 1000L).coerceAtMost(180L)
-            view.text = "4X\\n%02d:%02d".format(elapsed / 60L, elapsed % 60L)
+            view.text = "4X\n%02d:%02d".format(elapsed / 60L, elapsed % 60L)
             view.textSize = 11f
         } else if (state == "CALIBRATION_DONE") {
-            view.text = "4X\\n3m"
+            view.text = "4X\n3m"
             view.textSize = 11f
         } else {
             view.text = "4X"
