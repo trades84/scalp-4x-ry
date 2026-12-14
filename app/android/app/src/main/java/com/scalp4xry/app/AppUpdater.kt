@@ -1,0 +1,82 @@
+package com.scalp4xry.app
+
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+
+object AppUpdater {
+    private const val RELEASES_URL = "https://api.github.com/repos/trades84/scalp-4x-ry/releases?per_page=10"
+
+    data class UpdateInfo(val versionCode: Int, val downloadUrl: String, val versionName: String)
+
+    fun check(context: Context, callback: (String, UpdateInfo?) -> Unit) {
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(RELEASES_URL).openConnection() as HttpURLConnection
+                connection.connectTimeout = 10000
+                connection.readTimeout = 15000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "SCALP-4X-RY-Android")
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                val releases = JSONArray(response)
+                var newest: UpdateInfo? = null
+                for (i in 0 until releases.length()) {
+                    val release = releases.getJSONObject(i)
+                    if (release.optBoolean("draft", true)) continue
+                    val tag = release.optString("tag_name")
+                    val version = Regex("android-debug-(\\d+)").find(tag)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+                    val assets = release.optJSONArray("assets") ?: continue
+                    for (j in 0 until assets.length()) {
+                        val asset = assets.getJSONObject(j)
+                        if (asset.optString("name") == "app-debug.apk") {
+                            if (newest == null || version > newest.versionCode) {
+                                newest = UpdateInfo(version, asset.getString("browser_download_url"), tag)
+                            }
+                        }
+                    }
+                }
+                val result = newest
+                android.os.Handler(context.mainLooper).post {
+                    if (result == null) callback("Belum ada rilis APK yang tersedia.", null)
+                    else if (result.versionCode > BuildConfig.VERSION_CODE) callback("Pembaruan tersedia: versi ${result.versionCode}.", result)
+                    else callback("Aplikasi sudah versi terbaru (${BuildConfig.VERSION_CODE}).", null)
+                }
+            } catch (e: Exception) {
+                android.os.Handler(context.mainLooper).post {
+                    callback("Gagal memeriksa pembaruan. Periksa koneksi internet.", null)
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    fun downloadAndInstall(context: Context, update: UpdateInfo) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(settings)
+            Toast.makeText(context, "Izinkan pemasangan aplikasi dari sumber ini, lalu tekan Periksa Pembaruan lagi.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
+            .setTitle("SCALP 4X RY versi ${update.versionCode}")
+            .setDescription("Mengunduh pembaruan aplikasi")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "scalp-4x-ry-${update.versionCode}.apk")
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val id = manager.enqueue(request)
+        Toast.makeText(context, "Pembaruan sedang diunduh. Buka notifikasi setelah selesai untuk memasang.", Toast.LENGTH_LONG).show()
+    }
+}
