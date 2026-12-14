@@ -146,11 +146,18 @@ internal object ChartOhlcExtractor {
             // A candle body is wider than its one-pixel wick. Use a strict majority
             // of the candle columns; narrow 1–2 px detections are rejected above
             // because body and wick cannot be separated reliably at that width.
-            // Anti-aliased candle fills can leave only half the columns fully saturated.
-            // A 65% threshold discarded genuine narrow bodies on the 900px capture.
-            val bodyThreshold = max(2, kotlin.math.ceil(run.size * 0.45).toInt())
+            // Require a dense horizontal band for the candle body. A loose threshold
+            // can mistake overlapping wick pixels or chart artifacts for the body.
+            val bodyThreshold = max(2, kotlin.math.ceil(run.size * 0.60).toInt())
             val bodyRows = (minY..maxY).filter { rowCounts[it] >= bodyThreshold }
             if (bodyRows.isEmpty()) { run.clear(); return }
+
+            // The wick/body silhouette must form one vertically connected shape.
+            // Reject isolated colored pixels that would corrupt High or Low.
+            val supportedRows = (minY..maxY).filter { rowCounts[it] > 0 }
+            if (supportedRows.zipWithNext().any { (a, b) -> b - a > 2 }) {
+                run.clear(); return
+            }
 
             // Select the longest dense body interval; tolerate one missing row.
             var bestStart = -1
@@ -195,11 +202,11 @@ internal object ChartOhlcExtractor {
             val overlapBottom = min(previous.maxY, column.maxY)
             val overlap = (overlapBottom - overlapTop + 1).coerceAtLeast(0)
             val shorterSpan = min(previous.maxY - previous.minY + 1, column.maxY - column.minY + 1).coerceAtLeast(1)
-            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.55
+            val spansOverlap = overlap.toDouble() / shorterSpan >= 0.70
             val sameDirection = previous.direction == column.direction
-            // A 2-pixel horizontal gap is treated as a candle boundary; overlapping wicks must not merge adjacent candles.
-            // Permit one missing anti-aliased column inside a candle, while limiting width and overlap.
-            if (sameDirection && gap in 1..2 && spansOverlap && column.x - run.first().x + 1 <= 10) {
+            // Be conservative: do not bridge missing columns. Adjacent candles can
+            // have overlapping vertical ranges, so gap=2 risks merging two bodies.
+            if (sameDirection && gap == 1 && spansOverlap && column.x - run.first().x + 1 <= 10) {
                 run.add(column)
             } else {
                 flush()
