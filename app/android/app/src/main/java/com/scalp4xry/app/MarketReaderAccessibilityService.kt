@@ -215,7 +215,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.addView(label("KONTEKS CHART", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label(latestText, 12f, Color.WHITE, true).apply { tag = "market_text" })
         box.addView(label("OHLC M1: menunggu data candle lengkap", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
-        box.addView(label("Harga pada sumbu chart bukan data OHLC. Tanpa Open, High, Low, Close, waktu candle, dan status candle tertutup, sinyal tetap WAIT.", 10f, 0xFFFFC078.toInt(), false).apply {
+        box.addView(label("PEMBACA VISUAL", 10f, 0xFF9AAAC3.toInt(), true))
+        box.addView(label("Belum aktif • izinkan pembacaan visual dari Dashboard", 10f, Color.WHITE, false).apply { tag = "visual_status" })
+        box.addView(label("Kandidat OHLC: belum tersedia", 10f, 0xFFFFC078.toInt(), false).apply { tag = "visual_candidate" })
+        box.addView(label("Harga pada sumbu chart bukan data OHLC. Waktu M1 dan status candle tertutup juga wajib tervalidasi sebelum sinyal.", 10f, 0xFFFFC078.toInt(), false).apply {
             tag = "status"
             setPadding(0, dp(10), 0, 0)
         })
@@ -268,8 +271,13 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             text = latestOhlc?.display() ?: "OHLC: belum tervalidasi"
             setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
         }
+        val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
+        box.findViewWithTag<TextView>("visual_status")?.text =
+            visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan") ?: "Pembacaan visual belum diaktifkan"
+        box.findViewWithTag<TextView>("visual_candidate")?.text =
+            visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia"
         box.findViewWithTag<TextView>("status")?.text =
-            "$ohlcStatus. Analisis sinyal dan eksekusi broker tetap nonaktif."
+            "$ohlcStatus. Hasil visual masih kandidat dan belum boleh memicu sinyal. Eksekusi broker nonaktif."
     }
 
     private fun hidePanel() {
