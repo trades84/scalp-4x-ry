@@ -17,8 +17,9 @@ internal object ChartOhlcExtractor {
         val maxY: Int get() = ys.lastOrNull() ?: 0
     }
     private data class CandlePixels(val xCenter: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
-    private data class Calibration(val y1: Double, val p1: Double, val slope: Double) {
-        fun priceAt(y: Double): Double = p1 + (y - y1) * slope
+    internal data class AxisLabel(val yPx: Double, val price: Double)
+    internal data class AxisCalibration(val originY: Double, val originPrice: Double, val pricePerPixel: Double) {
+        fun priceAt(yPx: Double): Double = originPrice + (yPx - originY) * pricePerPixel
     }
 
     fun extract(bitmap: Bitmap, lines: List<Text.Line>): Result {
@@ -51,7 +52,7 @@ internal object ChartOhlcExtractor {
                 "Bentuk candle terdeteksi, tetapi minimal tiga label harga sumbu kanan diperlukan untuk konversi ke harga.")
         }
 
-        val calibration = calibrate(marks) ?: return Result(
+        val calibration = calibrateAxis(marks.map { AxisLabel(it.y, it.price) }) ?: return Result(
             marks.size, pixelCandles.size, null,
             "Kalibrasi ditolak: minimal tiga label harga harus membentuk skala linear yang konsisten."
         )
@@ -218,53 +219,56 @@ internal object ChartOhlcExtractor {
         return result
     }
 
-    private fun calibrate(marks: List<Mark>): Calibration? {
-        if (marks.size < 3) return null
-        var best: Calibration? = null
-        var bestInliers = 0
-        var bestError = Double.POSITIVE_INFINITY
-        for (i in 0 until marks.lastIndex) {
-            for (j in i + 1 until marks.size) {
-                val a = marks[i]
-                val b = marks[j]
-                val dy = b.y - a.y
-                if (dy < 24.0 || a.price <= b.price) continue
+    /**
+     * Calibrate the right price axis using OCR consensus. Residuals are measured
+     * in pixels so large nominal prices cannot hide a visibly incorrect fit.
+     */
+    internal fun calibrateAxis(rawLabels: List<AxisLabel>): AxisCalibration? {
+        val labels = rawLabels.filter { it.yPx.isFinite() && it.price.isFinite() && it.price > 0.0 }
+            .sortedBy { it.yPx }
+        if (labels.size < 3) return null
+        if (labels.zipWithNext().any { (a, b) ->
+                b.yPx - a.yPx < 18.0 || a.price <= b.price
+            }) return null
+        if (labels.last().yPx - labels.first().yPx < 48.0) return null
+
+        var bestInliers = emptyList<AxisLabel>()
+        var bestErrorPx = Double.POSITIVE_INFINITY
+        for (i in 0 until labels.lastIndex) {
+            for (j in i + 1 until labels.size) {
+                val a = labels[i]
+                val b = labels[j]
+                val dy = b.yPx - a.yPx
+                if (dy < 36.0) continue
                 val slope = (b.price - a.price) / dy
                 if (!slope.isFinite() || slope >= 0.0) continue
-                val tolerance = max(abs(a.price - b.price) * 0.025, abs(slope) * 12.0)
-                var inliers = 0
-                var error = 0.0
-                for (mark in marks) {
-                    val residual = abs((a.price + (mark.y - a.y) * slope) - mark.price)
-                    if (residual <= tolerance) { inliers++; error += residual / max(abs(slope), 1e-12) }
+                val inliers = labels.filter {
+                    abs((a.price + (it.yPx - a.yPx) * slope) - it.price) / abs(slope) <= 4.0
                 }
-                if (inliers > bestInliers || (inliers == bestInliers && error < bestError)) {
+                if (inliers.size < 3) continue
+                val errorPx = inliers.sumOf {
+                    abs((a.price + (it.yPx - a.yPx) * slope) - it.price) / abs(slope)
+                }
+                if (inliers.size > bestInliers.size || (inliers.size == bestInliers.size && errorPx < bestErrorPx)) {
                     bestInliers = inliers
-                    bestError = error
-                    best = Calibration(a.y, a.price, slope)
+                    bestErrorPx = errorPx
                 }
             }
         }
-        val initial = best?.takeIf { bestInliers >= 3 && bestInliers >= (marks.size * 2 + 2) / 3 }
-            ?: return null
+        if (bestInliers.size < 3 || bestInliers.size * 3 < labels.size * 2) return null
 
-        // Refit the axis using all consensus labels instead of trusting one OCR pair.
-        val inlierTolerance = max(abs(initial.slope) * 12.0, marks.maxOf { it.price } * 0.00002)
-        val inliers = marks.filter {
-            abs(initial.priceAt(it.y) - it.price) <= inlierTolerance
-        }
-        if (inliers.size < 3 || inliers.size < (marks.size * 2 + 2) / 3) return null
-        val meanY = inliers.map { it.y }.average()
-        val meanPrice = inliers.map { it.price }.average()
-        val varianceY = inliers.sumOf { (it.y - meanY) * (it.y - meanY) }
+        // Least-squares refit over consensus labels.
+        val meanY = bestInliers.map { it.yPx }.average()
+        val meanPrice = bestInliers.map { it.price }.average()
+        val varianceY = bestInliers.sumOf { (it.yPx - meanY) * (it.yPx - meanY) }
         if (varianceY <= 0.0) return null
-        val covariance = inliers.sumOf { (it.y - meanY) * (it.price - meanPrice) }
-        val fittedSlope = covariance / varianceY
-        if (!fittedSlope.isFinite() || fittedSlope >= 0.0) return null
-        val fitted = Calibration(meanY, meanPrice, fittedSlope)
-        val maxResidual = inliers.maxOf { abs(fitted.priceAt(it.y) - it.price) }
-        if (maxResidual > max(abs(fittedSlope) * 8.0, marks.maxOf { it.price } * 0.00001)) return null
-        return fitted
+        val covariance = bestInliers.sumOf { (it.yPx - meanY) * (it.price - meanPrice) }
+        val slope = covariance / varianceY
+        if (!slope.isFinite() || slope >= 0.0) return null
+        val calibration = AxisCalibration(meanY, meanPrice, slope)
+        val residualsPx = bestInliers.map { abs(calibration.priceAt(it.yPx) - it.price) / abs(slope) }
+        if (residualsPx.maxOrNull()!! > 3.0 || residualsPx.average() > 1.5) return null
+        return calibration
     }
 
     private fun parsePrice(raw: String): Double? {
