@@ -37,6 +37,9 @@ class VisualScreenCaptureService : Service() {
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private val busy = AtomicBoolean(false)
+    private var calibrationStartedAt = 0L
+    private var analyzedFrames = 0
+    private val calibrationDurationMs = 180_000L
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -78,7 +81,15 @@ class VisualScreenCaptureService : Service() {
             "SCALP-4X-RY-local", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
         )
-        prefs().edit().putString("capture_status", "Izin aktif • pemrosesan lokal").apply()
+        calibrationStartedAt = System.currentTimeMillis()
+        analyzedFrames = 0
+        prefs().edit()
+            .putLong("calibration_started_at", calibrationStartedAt)
+            .putInt("analyzed_frames", 0)
+            .putString("capture_status", "Membaca grafik • kalibrasi 00:00 / 03:00")
+            .putString("bubble_state", "READING")
+            .putString("ohlc_status", "Mengumpulkan frame visual selama 3 menit.")
+            .apply()
     }
 
     private fun analyze(image: Image) {
@@ -100,15 +111,32 @@ class VisualScreenCaptureService : Service() {
                 val candidateText = candidate?.let {
                     "O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
                 } ?: "Belum ada kandidat OHLC"
+                analyzedFrames += 1
+                val elapsed = (System.currentTimeMillis() - calibrationStartedAt).coerceAtLeast(0L)
+                val remaining = (calibrationDurationMs - elapsed).coerceAtLeast(0L)
+                val elapsedSeconds = (elapsed / 1000L).coerceAtMost(180L)
+                val mm = elapsedSeconds / 60L
+                val ss = elapsedSeconds % 60L
+                val calibrationDone = remaining == 0L
+                val countdown = if (calibrationDone) "3 menit terkumpul" else
+                    "kalibrasi %02d:%02d / 03:00".format(mm, ss)
+                val status = if (calibrationDone)
+                    "Sampel 3 menit terkumpul • verifikasi OHLC masih berjalan"
+                else "Membaca grafik • $countdown"
+                val detail = if (calibrationDone)
+                    "\${visual.status} Sampel: $analyzedFrames frame. Belum boleh menjadi sinyal sebelum waktu candle M1 dan status penutupan diverifikasi."
+                else "\${visual.status} Sampel: $analyzedFrames frame."
                 prefs().edit()
-                    .putString("capture_status", "Frame dianalisis lokal")
+                    .putString("capture_status", status)
+                    .putString("bubble_state", if (calibrationDone) "CALIBRATION_DONE" else "READING")
                     .putString("ocr_chart_text", relevant.joinToString(" | "))
                     .putInt("candle_color_columns", colorColumns)
                     .putInt("axis_price_labels", visual.axisMarks)
                     .putInt("detected_candle_candidates", visual.detectedCandles)
                     .putString("visual_ohlc_candidate", candidateText)
                     .putLong("last_frame_ms", System.currentTimeMillis())
-                    .putString("ohlc_status", visual.status)
+                    .putInt("analyzed_frames", analyzedFrames)
+                    .putString("ohlc_status", detail)
                     .apply()
             }
             .addOnFailureListener { prefs().edit().putString("capture_status", "OCR gagal").apply() }
@@ -171,7 +199,10 @@ class VisualScreenCaptureService : Service() {
         projection?.stop(); projection = null
         thread?.quitSafely(); thread = null
         runCatching { recognizer.close() }
-        prefs().edit().putString("capture_status", "Pembacaan visual dihentikan").apply()
+        prefs().edit()
+            .putString("capture_status", "Pembacaan visual dihentikan")
+            .putString("bubble_state", "STOPPED")
+            .apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
