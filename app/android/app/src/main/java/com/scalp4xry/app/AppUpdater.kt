@@ -12,7 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object AppUpdater {
-    private const val RELEASES_URL = "https://api.github.com/repos/trades84/scalp-4x-ry/releases?per_page=10"
+    private const val RELEASES_URL = "https://api.github.com/repos/trades84/scalp-4x-ry/releases?per_page=20"
 
     data class UpdateInfo(val versionCode: Int, val downloadUrl: String, val versionName: String)
 
@@ -30,24 +30,26 @@ object AppUpdater {
                 var newest: UpdateInfo? = null
                 for (i in 0 until releases.length()) {
                     val release = releases.getJSONObject(i)
-                    if (release.optBoolean("draft", true)) continue
+                    if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) continue
                     val tag = release.optString("tag_name")
-                    val version = Regex("android-debug-(\\d+)").find(tag)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+                    val build = Regex("scalp-4x-ry-v([0-9.]+)-build-(\\d+)").find(tag) ?: continue
+                    val code = build.groupValues[2].toIntOrNull() ?: continue
+                    val name = build.groupValues[1]
                     val assets = release.optJSONArray("assets") ?: continue
                     for (j in 0 until assets.length()) {
                         val asset = assets.getJSONObject(j)
-                        if (asset.optString("name") == "app-debug.apk") {
-                            if (newest == null || version > newest.versionCode) {
-                                newest = UpdateInfo(version, asset.getString("browser_download_url"), tag)
+                        if (asset.optString("name") == "app-release.apk") {
+                            if (newest == null || code > newest.versionCode) {
+                                newest = UpdateInfo(code, asset.getString("browser_download_url"), name)
                             }
                         }
                     }
                 }
                 val result = newest
                 android.os.Handler(context.mainLooper).post {
-                    if (result == null) callback("Belum ada rilis APK yang tersedia.", null)
-                    else if (result.versionCode > BuildConfig.VERSION_CODE) callback("Pembaruan tersedia: versi ${result.versionCode}.", result)
-                    else callback("Aplikasi sudah versi terbaru (${BuildConfig.VERSION_CODE}).", null)
+                    if (result == null) callback("Belum ada rilis resmi SCALP 4X RY.", null)
+                    else if (result.versionCode > BuildConfig.VERSION_CODE) callback("Pembaruan tersedia: v${result.versionName} (Build ${result.versionCode}).", result)
+                    else callback("SCALP 4X RY v${BuildConfig.VERSION_NAME} sudah versi terbaru.", null)
                 }
             } catch (e: Exception) {
                 android.os.Handler(context.mainLooper).post {
@@ -68,13 +70,13 @@ object AppUpdater {
             return
         }
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
-            .setTitle("SCALP 4X RY versi ${update.versionCode}")
+            .setTitle("SCALP 4X RY v${update.versionName}")
             .setDescription("Mengunduh pembaruan aplikasi")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "scalp-4x-ry-${update.versionCode}.apk")
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "scalp-4x-ry-${update.versionName}-${update.versionCode}.apk")
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val id = manager.enqueue(request)
         Toast.makeText(context, "Pembaruan diunduh. Pemasang Android akan dibuka setelah selesai.", Toast.LENGTH_LONG).show()
