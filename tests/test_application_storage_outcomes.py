@@ -141,5 +141,15 @@ class OutcomeTests(unittest.TestCase):
             )
 
 
+    def test_dashboard_query_exposes_signal_counts_and_safe_status(self):
+        from app.dashboard import DashboardQuery
+        self.service.analyze(make_history())
+        view = DashboardQuery(self.store).snapshot(symbol="EURUSD")
+        self.assertEqual(sum(view["signal_counts"].values()), 1)
+        self.assertFalse(view["live_market_data_connected"])
+        self.assertFalse(view["broker_execution_enabled"])
+        self.assertEqual(view["timeframe"], "M1")
+
+
 if __name__ == "__main__":
     unittest.main()
