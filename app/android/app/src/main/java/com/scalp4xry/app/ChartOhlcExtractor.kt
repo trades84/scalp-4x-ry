@@ -139,11 +139,11 @@ internal object ChartOhlcExtractor {
             val minY = run.minOf { it.minY }
             val maxY = run.maxOf { it.maxY }
             val candleHeight = maxY - minY + 1
-            if (candleWidth !in 2..10 || candleHeight !in 5..height) { run.clear(); return }
+            if (candleWidth !in 3..10 || candleHeight !in 5..height) { run.clear(); return }
 
             val rowCounts = IntArray(height)
             for (column in run) for (y in column.ys) rowCounts[y]++
-            val bodyThreshold = max(2, (run.size * 0.50f).toInt())
+            // A candle body is wider than its one-pixel wick. Use a strict majority\n            // of the candle columns; narrow 1–2 px detections are rejected above\n            // because body and wick cannot be separated reliably at that width.\n            val bodyThreshold = max(2, kotlin.math.ceil(run.size * 0.65).toInt())
             val bodyRows = (minY..maxY).filter { rowCounts[it] >= bodyThreshold }
             if (bodyRows.isEmpty()) { run.clear(); return }
 
@@ -166,7 +166,7 @@ internal object ChartOhlcExtractor {
                 bestStart = currentStart
                 bestEnd = previous
             }
-            if (bestStart < 0 || bestEnd < bestStart) { run.clear(); return }
+            if (bestStart < 0 || bestEnd < bestStart || bestEnd - bestStart + 1 < 2 ||\n                bestEnd - bestStart + 1 > candleHeight * 0.85) { run.clear(); return }
 
             val bullish = run.sumOf { it.green } > run.sumOf { it.red }
             if (run.sumOf { it.green } == run.sumOf { it.red }) { run.clear(); return }
