@@ -22,6 +22,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executors
 
 /** User-consented, on-device screen OCR and visual diagnostics. No frames are saved or uploaded. */
 class VisualScreenCaptureService : Service() {
@@ -37,6 +38,8 @@ class VisualScreenCaptureService : Service() {
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private val busy = AtomicBoolean(false)
+    private val analysisExecutor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "scalp-visual-analysis") }
+    private var lastFrameStartedAt = 0L
     private var calibrationStartedAt = 0L
     private var analyzedFrames = 0
     private val calibrationDurationMs = 180_000L
@@ -69,7 +72,12 @@ class VisualScreenCaptureService : Service() {
         reader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2)
         reader!!.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-            if (!busy.compareAndSet(false, true)) { image.close(); return@setOnImageAvailableListener }
+            val now = System.currentTimeMillis()
+            if (now - lastFrameStartedAt < 1_000L || !busy.compareAndSet(false, true)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
+            lastFrameStartedAt = now
             handler?.post {
                 try { analyze(image) } finally { image.close(); busy.set(false) }
             }
@@ -93,13 +101,18 @@ class VisualScreenCaptureService : Service() {
     }
 
     private fun analyze(image: Image) {
-        val bitmap = toBitmap(image) ?: return
+        val fullBitmap = toBitmap(image) ?: return
+        val scale = minOf(1f, 720f / fullBitmap.width.toFloat())
+        val bitmap = if (scale < 1f) {
+            Bitmap.createScaledBitmap(fullBitmap, (fullBitmap.width * scale).toInt(),
+                (fullBitmap.height * scale).toInt(), true).also { fullBitmap.recycle() }
+        } else fullBitmap
         val top = (bitmap.height * 0.17f).toInt()
         val bottom = (bitmap.height * 0.76f).toInt()
         val right = (bitmap.width * 0.84f).toInt()
         val colorColumns = countColoredColumns(bitmap, top, bottom, right)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
+            .addOnSuccessListener(analysisExecutor) { result ->
                 val lines = result.textBlocks.flatMap { it.lines.map { line -> line.text } }
                 val relevant = lines.filter {
                     it.contains("Crypto", true) ||
@@ -139,8 +152,10 @@ class VisualScreenCaptureService : Service() {
                     .putString("ohlc_status", detail)
                     .apply()
             }
-            .addOnFailureListener { prefs().edit().putString("capture_status", "OCR gagal").apply() }
-            .addOnCompleteListener { bitmap.recycle() }
+            .addOnFailureListener(analysisExecutor) {
+                prefs().edit().putString("capture_status", "OCR gagal").apply()
+            }
+            .addOnCompleteListener(analysisExecutor) { bitmap.recycle() }
     }
 
     private fun countColoredColumns(bitmap: Bitmap, top: Int, bottom: Int, right: Int): Int {
@@ -199,6 +214,7 @@ class VisualScreenCaptureService : Service() {
         projection?.stop(); projection = null
         thread?.quitSafely(); thread = null
         runCatching { recognizer.close() }
+        analysisExecutor.shutdownNow()
         prefs().edit()
             .putString("capture_status", "Pembacaan visual dihentikan")
             .putString("bubble_state", "STOPPED")
