@@ -1,0 +1,210 @@
+package com.scalp4xry.app
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * Local-only, read-only market screen observer.
+ * It is scoped to Stockity's official Android package and never clicks,
+ * types, submits orders, captures screenshots, or transmits screen content.
+ */
+class MarketReaderAccessibilityService : AccessibilityService() {
+    private lateinit var windowManager: WindowManager
+    private var bubble: TextView? = null
+    private var panel: LinearLayout? = null
+    private var expanded = false
+    private var latestText = "Menunggu teks market yang dapat diakses."
+    private val targetPackage = "com.stockity.trading"
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        serviceInfo = serviceInfo.apply {
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+            packageNames = arrayOf(targetPackage)
+            flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            notificationTimeout = 250
+        }
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        showBubble()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.packageName?.toString() != targetPackage) return
+        val root = rootInActiveWindow ?: return
+        val values = mutableListOf<String>()
+        collectVisibleText(root, values, 0)
+        if (values.isNotEmpty()) {
+            latestText = values.distinct().take(18).joinToString(" • ")
+            refreshPanel()
+        }
+    }
+
+    private fun collectVisibleText(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int) {
+        if (node == null || depth > 12 || out.size >= 50) return
+        if (node.isVisibleToUser) {
+            val text = node.text?.toString()?.trim().orEmpty()
+            val desc = node.contentDescription?.toString()?.trim().orEmpty()
+            if (text.length in 1..80) out.add(text)
+            if (desc.length in 1..80 && desc != text) out.add(desc)
+        }
+        for (i in 0 until node.childCount) {
+            collectVisibleText(node.getChild(i), out, depth + 1)
+            if (out.size >= 50) break
+        }
+    }
+
+    private fun showBubble() {
+        if (bubble != null) return
+        val view = TextView(this).apply {
+            text = "4X"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = rounded(0xFF147D68.toInt(), 100f)
+            elevation = 12f
+            setOnClickListener { if (expanded) hidePanel() else showPanel() }
+        }
+        val size = dp(58)
+        val params = WindowManager.LayoutParams(
+            size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(14)
+            y = dp(220)
+        }
+        attachDrag(view, params)
+        windowManager.addView(view, params)
+        bubble = view
+    }
+
+    private fun attachDrag(view: View, params: WindowManager.LayoutParams) {
+        var startX = 0
+        var startY = 0
+        var downX = 0f
+        var downY = 0f
+        var moved = false
+        view.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = params.x; startY = params.y
+                    downX = event.rawX; downY = event.rawY; moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt()
+                    val dy = (event.rawY - downY).toInt()
+                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(5)) moved = true
+                    params.x = (startX - dx).coerceAtLeast(0)
+                    params.y = (startY + dy).coerceAtLeast(0)
+                    windowManager.updateViewLayout(view, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) view.performClick()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun showPanel() {
+        if (panel != null) { expanded = true; panel?.visibility = View.VISIBLE; refreshPanel(); return }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(0xF0182033.toInt(), 18f)
+            elevation = 18f
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("SCALP 4X RY", 16f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("−", 24f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { hidePanel() }
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        box.addView(header)
+        box.addView(label("PEMBACA MARKET • READ ONLY", 10f, 0xFF9AAAC3.toInt(), true))
+        box.addView(label("BUY  —     SELL  —     WAIT", 15f, 0xFFFFC078.toInt(), true).apply {
+            tag = "decision"
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        box.addView(label("Data teks Stockity yang terbaca:", 11f, 0xFF9AAAC3.toInt(), false))
+        box.addView(label(latestText, 11f, Color.WHITE, false).apply { tag = "market_text" })
+        box.addView(label("Skor belum dihitung • menunggu pemetaan candle M1", 10f, 0xFFFFC078.toInt(), false).apply {
+            tag = "status"
+            setPadding(0, dp(10), 0, 0)
+        })
+        val params = WindowManager.LayoutParams(
+            dp(300), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12); y = dp(290)
+        }
+        windowManager.addView(box, params)
+        panel = box
+        expanded = true
+    }
+
+    private fun refreshPanel() {
+        val box = panel ?: return
+        box.findViewWithTag<TextView>("market_text")?.text = latestText
+        box.findViewWithTag<TextView>("status")?.text =
+            "Teks terbaca lokal. Belum ada data OHLC M1 terverifikasi."
+    }
+
+    private fun hidePanel() {
+        panel?.let { windowManager.removeView(it) }
+        panel = null
+        expanded = false
+    }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(3), 0, dp(3))
+        }
+
+    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius.toInt()).toFloat()
+        setStroke(dp(1), 0x334F6688)
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onInterrupt() { hidePanel() }
+
+    override fun onDestroy() {
+        hidePanel()
+        bubble?.let { windowManager.removeView(it) }
+        bubble = null
+        super.onDestroy()
+    }
+}
