@@ -9,7 +9,7 @@ import kotlin.math.min
 /** Extracts candle pixels and maps them to prices only after price-axis validation. */
 internal object ChartOhlcExtractor {
     data class Candle(val xCenter: Int, val open: Double, val high: Double, val low: Double, val close: Double, val bullish: Boolean)
-    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String)
+    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList())
     private data class Mark(val y: Double, val price: Double, val left: Int)
     private data class PixelColumn(val x: Int, val ys: IntArray, val green: Int, val red: Int) {
         val direction: Int get() = if (green > red) 1 else -1
@@ -97,7 +97,8 @@ internal object ChartOhlcExtractor {
 
         return Result(
             marks.size, candles.size, candles.last(),
-            "Kandidat visual lolos pemeriksaan geometri dan skala. Ini belum membuktikan identitas waktu M1 atau OHLC sebenarnya; wajib dibandingkan dengan chart sebelum dipakai."
+            "Ekstraksi OHLC visual berhasil untuk ${candles.size} candle; geometri badan/sumbu dan skala harga lolos pemeriksaan internal. Identitas waktu M1 tetap harus dipastikan terpisah.",
+            candles
         )
     }
 
