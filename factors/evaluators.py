@@ -123,11 +123,20 @@ class PriceActionFactor:
             if previous.close >= zone.lower and current.close < zone.lower:
                 return -0.90, f"confirmed support breakdown at {zone.center:.8f} ({zone.touches} pivot tests)"
 
-        # Retest: price revisits a broken level and closes back on the breakout side.
+        # Retest requires evidence of an earlier close-crossing of the level.
+        # A first approach from the near side is a rejection, not a retest.
         for zone in eligible:
-            if previous.close > zone.upper and current.low <= zone.upper and current.close > zone.upper:
+            prior_bull_break = any(
+                candles[index - 1].close <= zone.upper and candles[index].close > zone.upper
+                for index in range(1, len(candles) - 1)
+            )
+            prior_bear_break = any(
+                candles[index - 1].close >= zone.lower and candles[index].close < zone.lower
+                for index in range(1, len(candles) - 1)
+            )
+            if prior_bull_break and previous.close > zone.upper and current.low <= zone.upper and current.close > zone.upper:
                 return 0.80, f"bullish breakout retest at {zone.center:.8f}"
-            if previous.close < zone.lower and current.high >= zone.lower and current.close < zone.lower:
+            if prior_bear_break and previous.close < zone.lower and current.high >= zone.lower and current.close < zone.lower:
                 return -0.80, f"bearish breakdown retest at {zone.center:.8f}"
 
         # Rejection is meaningful only at a repeatedly tested level.
