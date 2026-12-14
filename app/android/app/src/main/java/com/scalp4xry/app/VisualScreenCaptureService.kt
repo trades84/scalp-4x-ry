@@ -124,8 +124,8 @@ class VisualScreenCaptureService : Service() {
                     "Sampel 3 menit terkumpul • verifikasi OHLC masih berjalan"
                 else "Membaca grafik • $countdown"
                 val detail = if (calibrationDone)
-                    "\${visual.status} Sampel: $analyzedFrames frame. Belum boleh menjadi sinyal sebelum waktu candle M1 dan status penutupan diverifikasi."
-                else "\${visual.status} Sampel: $analyzedFrames frame."
+                    "${visual.status} Sampel: $analyzedFrames frame. Belum boleh menjadi sinyal sebelum waktu candle M1 dan status penutupan diverifikasi."
+                else "${visual.status} Sampel: $analyzedFrames frame."
                 prefs().edit()
                     .putString("capture_status", status)
                     .putString("bubble_state", if (calibrationDone) "CALIBRATION_DONE" else "READING")
