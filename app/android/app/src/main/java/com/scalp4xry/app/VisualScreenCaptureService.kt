@@ -42,7 +42,6 @@ class VisualScreenCaptureService : Service() {
     private var lastFrameStartedAt = 0L
     private var calibrationStartedAt = 0L
     private var analyzedFrames = 0
-    private val calibrationDurationMs = 180_000L
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -94,9 +93,9 @@ class VisualScreenCaptureService : Service() {
         prefs().edit()
             .putLong("calibration_started_at", calibrationStartedAt)
             .putInt("analyzed_frames", 0)
-            .putString("capture_status", "Membaca grafik • kalibrasi 00:00 / 03:00")
+            .putString("capture_status", "Pembacaan visual aktif • 1 frame/detik")
             .putString("bubble_state", "READING")
-            .putString("ohlc_status", "Mengumpulkan frame visual selama 3 menit.")
+            .putString("ohlc_status", "Mendeteksi kandidat candle dari grafik. Nilai visual belum menjadi OHLC tervalidasi.")
             .apply()
     }
 
@@ -122,26 +121,18 @@ class VisualScreenCaptureService : Service() {
                 val visual = ChartOhlcExtractor.extract(bitmap, result.textBlocks.flatMap { it.lines })
                 val candidate = visual.latest
                 val candidateText = candidate?.let {
-                    "O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
-                } ?: "Belum ada kandidat OHLC"
+                    "Kandidat visual (belum tervalidasi): O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
+                } ?: "Belum ada kandidat OHLC visual yang konsisten"
                 analyzedFrames += 1
                 val elapsed = (System.currentTimeMillis() - calibrationStartedAt).coerceAtLeast(0L)
-                val remaining = (calibrationDurationMs - elapsed).coerceAtLeast(0L)
-                val elapsedSeconds = (elapsed / 1000L).coerceAtMost(180L)
+                val elapsedSeconds = elapsed / 1000L
                 val mm = elapsedSeconds / 60L
                 val ss = elapsedSeconds % 60L
-                val calibrationDone = remaining == 0L
-                val countdown = if (calibrationDone) "3 menit terkumpul" else
-                    "kalibrasi %02d:%02d / 03:00".format(mm, ss)
-                val status = if (calibrationDone)
-                    "Sampel 3 menit terkumpul • verifikasi OHLC masih berjalan"
-                else "Membaca grafik • $countdown"
-                val detail = if (calibrationDone)
-                    "${visual.status} Sampel: $analyzedFrames frame. Belum boleh menjadi sinyal sebelum waktu candle M1 dan status penutupan diverifikasi."
-                else "${visual.status} Sampel: $analyzedFrames frame."
+                val status = "Pembacaan visual aktif • %02d:%02d • 1 frame/detik".format(mm, ss)
+                val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; perlu OHLC, simbol, waktu M1, dan status candle tertutup yang eksplisit sebelum valid."
                 prefs().edit()
                     .putString("capture_status", status)
-                    .putString("bubble_state", if (calibrationDone) "CALIBRATION_DONE" else "READING")
+                    .putString("bubble_state", "READING")
                     .putString("ocr_chart_text", relevant.joinToString(" | "))
                     .putInt("candle_color_columns", colorColumns)
                     .putInt("axis_price_labels", visual.axisMarks)
