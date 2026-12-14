@@ -89,7 +89,7 @@ class Candle:
 
 @dataclass(frozen=True, slots=True)
 class CandleSnapshot:
-    """Immutable evaluation input. All factors must consume this same object."""
+    """Immutable evaluation input for the latest closed candle."""
     candle: Candle
     captured_at: datetime
     age_seconds: float
@@ -99,12 +99,37 @@ class CandleSnapshot:
         return self.candle.candle_id
 
 
+@dataclass(frozen=True, slots=True)
+class CandleHistorySnapshot:
+    """Immutable contiguous candle history ending at the current snapshot."""
+    candles: tuple[Candle, ...]
+    snapshot: CandleSnapshot
+
+    def __post_init__(self) -> None:
+        if not self.candles or self.candles[-1].candle_id != self.snapshot.candle_id:
+            raise CandleError("history must end with its current candle snapshot")
+        symbol = self.snapshot.candle.symbol
+        for item in self.candles:
+            if item.symbol != symbol:
+                raise CandleError("history cannot mix symbols")
+            if not item.is_closed:
+                raise CandleError("history can contain only closed candles")
+        for left, right in zip(self.candles, self.candles[1:]):
+            if right.open_time - left.open_time != M1:
+                raise CandleGapError("history must be contiguous M1 candles")
+
+    @property
+    def candle_id(self) -> str:
+        return self.snapshot.candle_id
+
+
 class M1CandleEngine:
     def __init__(self, max_age_seconds: float = 90.0) -> None:
         if not math.isfinite(max_age_seconds) or max_age_seconds < 0:
             raise ValueError("max_age_seconds must be finite and non-negative")
         self.max_age_seconds = float(max_age_seconds)
         self._latest: Dict[str, Candle] = {}
+        self._history: Dict[str, list[Candle]] = {}
         self._accepted_ids: set[str] = set()
 
     def ingest(self, candle: Candle) -> Candle:
@@ -124,6 +149,7 @@ class M1CandleEngine:
                     f"received {candle.open_time.isoformat()}"
                 )
         self._latest[candle.symbol] = candle
+        self._history.setdefault(candle.symbol, []).append(candle)
         self._accepted_ids.add(candle.candle_id)
         return candle
 
@@ -141,6 +167,15 @@ class M1CandleEngine:
                 f"stale candle {candle.candle_id}: age={age:.3f}s, limit={self.max_age_seconds:.3f}s"
             )
         return CandleSnapshot(candle=candle, captured_at=captured, age_seconds=age)
+
+    def history_snapshot(
+        self, symbol: str, limit: int, now: datetime | str | None = None
+    ) -> CandleHistorySnapshot:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        current = self.snapshot(symbol, now=now)
+        history = self._history[current.candle.symbol]
+        return CandleHistorySnapshot(candles=tuple(history[-limit:]), snapshot=current)
 
     def latest_candle(self, symbol: str) -> Optional[Candle]:
         return self._latest.get(symbol.strip().upper())
