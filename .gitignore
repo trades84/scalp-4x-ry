@@ -6,6 +6,9 @@
 *.key
 
 # Local runtime and test artifacts
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 .cache/
 .tmp/
 coverage/
