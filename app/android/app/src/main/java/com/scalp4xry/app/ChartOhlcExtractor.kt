@@ -44,74 +44,100 @@ internal object ChartOhlcExtractor {
         else Result(marks.size,candles.size,latest,"Skala harga terkalibrasi; kandidat candle terdeteksi. Timestamp dan status candle tertutup masih wajib diverifikasi.")
     }
 
+    /**
+     * Segment candles by horizontal color runs instead of 8-neighbour connected
+     * components. Connected components can join neighboring wicks/bodies or
+     * split one candle when anti-aliasing creates a one-pixel break.
+     */
     private fun detectConnectedCandles(
         bitmap:Bitmap,left:Int,right:Int,top:Int,bottom:Int,cal:Calibration
     ):List<Candle> {
         val w=right-left+1
         val h=bottom-top+1
         if(w<20 || h<30) return emptyList()
-        val mask=BooleanArray(w*h)
-        for(y in 0 until h) for(x in 0 until w) {
-            mask[y*w+x]=isCandle(bitmap.getPixel(left+x,top+y))
+
+        data class ColumnData(val x:Int,val ys:IntArray,val green:Int,val red:Int) {
+            val direction:Int get() = if(green>red) 1 else if(red>green) -1 else 0
         }
-        val visited=BooleanArray(w*h)
-        val queue=IntArray(w*h)
-        val found=mutableListOf<Candle>()
-        for(seed in mask.indices) {
-            if(!mask[seed] || visited[seed]) continue
-            var head=0
-            var tail=0
-            queue[tail++]=seed
-            visited[seed]=true
-            var minX=w; var maxX=0; var minY=h; var maxY=0
-            var green=0; var red=0; var pixels=0
-            val rowCounts=HashMap<Int,Int>()
-            while(head<tail) {
-                val index=queue[head++]
-                val x=index%w
-                val y=index/w
-                pixels++
-                minX=min(minX,x); maxX=max(maxX,x)
-                minY=min(minY,y); maxY=max(maxY,y)
-                rowCounts[y]=(rowCounts[y]?:0)+1
+        val columns=ArrayList<ColumnData>()
+        for(x in 0 until w) {
+            val ys=IntArray(h)
+            var count=0
+            var green=0
+            var red=0
+            for(y in 0 until h) {
                 val color=bitmap.getPixel(left+x,top+y)
+                if(!isCandle(color)) continue
+                ys[count++]=y
                 val rr=(color shr 16) and 255
                 val gg=(color shr 8) and 255
                 val bb=color and 255
                 if(gg>105 && gg>rr*1.28 && gg>bb*1.12) green++
                 if(rr>145 && rr>gg*1.28 && rr>bb*1.15) red++
-                for(dy in -1..1) for(dx in -1..1) {
-                    if(dx==0 && dy==0) continue
-                    val nx=x+dx; val ny=y+dy
-                    if(nx !in 0 until w || ny !in 0 until h) continue
-                    val ni=ny*w+nx
-                    if(mask[ni] && !visited[ni]) {
-                        visited[ni]=true
-                        if(tail<queue.size) queue[tail++]=ni
-                    }
+            }
+            if(count>=2 && max(green,red)>=2 && min(green,red).toDouble()/max(green,red)<=0.30) {
+                columns.add(ColumnData(x,ys.copyOf(count),green,red))
+            }
+        }
+        if(columns.isEmpty()) return emptyList()
+
+        val found=mutableListOf<Candle>()
+        var run=mutableListOf<ColumnData>()
+        fun flush() {
+            if(run.size<2) { run.clear(); return }
+            val direction=run.sumOf { it.green } - run.sumOf { it.red }
+            if(direction==0) { run.clear(); return }
+            val minY=run.minOf { it.ys.minOrNull() ?: h }
+            val maxY=run.maxOf { it.ys.maxOrNull() ?: -1 }
+            val minX=run.first().x
+            val maxX=run.last().x
+            val width=maxX-minX+1
+            val height=maxY-minY+1
+            if(width !in 2..12 || height !in 6..240 || height<width) { run.clear(); return }
+
+            val rowCounts=IntArray(h)
+            run.forEach { column -> column.ys.forEach { y -> rowCounts[y]++ } }
+            val bodyThreshold=max(2,(run.size*0.45).toInt())
+            var bodyTop=-1
+            var bodyBottom=-1
+            for(y in minY..maxY) {
+                if(rowCounts[y]>=bodyThreshold) {
+                    if(bodyTop<0) bodyTop=y
+                    bodyBottom=y
                 }
             }
-            val cw=maxX-minX+1
-            val ch=maxY-minY+1
-            if(pixels<6 || cw !in 2..18 || ch !in 6..240 || ch<cw) continue
-            val dominant=max(green,red)
-            if(dominant<5 || min(green,red).toDouble()/dominant>0.22) continue
-            val bodyThreshold=max(2,(cw*0.35).toInt())
-            val bodyRows=rowCounts.filterValues { it>=bodyThreshold }.keys.sorted()
-            if(bodyRows.isEmpty()) continue
-            val bodyTop=bodyRows.first()
-            val bodyBottom=bodyRows.last()+1
+            if(bodyTop<0 || bodyBottom<=bodyTop) { run.clear(); return }
+
             val high=cal.priceAt((top+minY).toDouble())
             val low=cal.priceAt((top+maxY).toDouble())
-            val edgeA=cal.priceAt((top+bodyTop).toDouble())
-            val edgeB=cal.priceAt((top+bodyBottom).toDouble())
-            val bullish=green>red
-            val open=if(bullish) edgeB else edgeA
-            val close=if(bullish) edgeA else edgeB
-            if(!listOf(open,high,low,close).all { it.isFinite() && it>0.0 }) continue
-            if(high+1e-9<max(open,close) || low-1e-9>min(open,close)) continue
-            found.add(Candle(left+(minX+maxX)/2,open,high,low,close,bullish))
+            val edgeTop=cal.priceAt((top+bodyTop).toDouble())
+            val edgeBottom=cal.priceAt((top+bodyBottom+1).toDouble())
+            val bullish=direction>0
+            val open=if(bullish) edgeBottom else edgeTop
+            val close=if(bullish) edgeTop else edgeBottom
+            if(listOf(open,high,low,close).all { it.isFinite() && it>0.0 } &&
+                high+1e-9>=max(open,close) && low-1e-9<=min(open,close)) {
+                found.add(Candle(left+(minX+maxX)/2,open,high,low,close,bullish))
+            }
+            run.clear()
         }
+
+        for(column in columns) {
+            if(run.isEmpty()) {
+                run.add(column)
+                continue
+            }
+            val previous=run.last()
+            val sameDirection=(previous.direction==column.direction)
+            val horizontalGap=column.x-previous.x
+            if(sameDirection && horizontalGap<=2 && horizontalGap>=1) {
+                run.add(column)
+            } else {
+                flush()
+                run.add(column)
+            }
+        }
+        flush()
         return found
     }
 
