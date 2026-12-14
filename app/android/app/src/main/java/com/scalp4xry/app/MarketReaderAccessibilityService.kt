@@ -239,7 +239,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             contentDescription = "Geser bagian ini untuk memindahkan panel"
         }
         header.addView(panelTitle, LinearLayout.LayoutParams(0, dp(44), 1f))
-        attachPanelDrag(panelTitle)
+        attachPanelDrag(header)
         header.addView(label(if (fullScreen) "↙" else "⛶", 20f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             contentDescription = "Ubah ukuran panel"
@@ -248,9 +248,13 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         }, LinearLayout.LayoutParams(dp(44), dp(42)))
         header.addView(label("−", 24f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            minWidth = dp(64)
+            minHeight = dp(52)
+            isClickable = true
+            isFocusable = true
             contentDescription = "Minimalkan panel ke gelembung"
             setOnClickListener { hidePanel() }
-        }, LinearLayout.LayoutParams(dp(54), dp(48)))
+        }, LinearLayout.LayoutParams(dp(64), dp(52)))
         box.addView(header)
         box.addView(label("PEMBACA MARKET • READ ONLY", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label("BUY  —     SELL  —     WAIT", 15f, 0xFFFFC078.toInt(), true).apply {
@@ -273,8 +277,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
+            gravity = Gravity.TOP or Gravity.START
+            x = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
             y = dp(290)
         }
         panelParams = params
@@ -305,11 +309,14 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                     val dy = event.rawY - downRawY
                     if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
                     if (dragging) {
-                        val metrics = resources.displayMetrics
                         val panelView = panel ?: return@setOnTouchListener true
-                        val maxX = (metrics.widthPixels - panelView.width).coerceAtLeast(0)
-                        val maxY = (metrics.heightPixels - panelView.height).coerceAtLeast(0)
-                        params.x = (initialX - dx.toInt()).coerceIn(0, maxX)
+                        val metrics = resources.displayMetrics
+                        val measuredWidth = panelView.width.takeIf { it > 0 } ?: params.width
+                        val measuredHeight = panelView.height.takeIf { it > 0 } ?: dp(260)
+                        val maxX = (metrics.widthPixels - measuredWidth).coerceAtLeast(0)
+                        val maxY = (metrics.heightPixels - measuredHeight).coerceAtLeast(0)
+                        // TOP|START gravity: drag deltas map directly to screen coordinates.
+                        params.x = (initialX + dx.toInt()).coerceIn(0, maxX)
                         params.y = (initialY + dy.toInt()).coerceIn(0, maxY)
                         runCatching { windowManager.updateViewLayout(panelView, params) }
                     }
@@ -337,8 +344,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         } else {
             params.width = dp(300)
             params.height = WindowManager.LayoutParams.WRAP_CONTENT
-            params.gravity = Gravity.TOP or Gravity.END
-            params.x = dp(12)
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
             params.y = dp(290)
             box.background = rounded(0xF0182033.toInt(), 18f)
             box.setPadding(dp(16), dp(14), dp(16), dp(14))
