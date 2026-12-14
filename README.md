@@ -2,7 +2,7 @@
 
 Four-factor M1 scalping research and signal-analysis project.
 
-> Status: Build 1 candle engine, Build 2 provider-neutral feed contract/synchronizer, and Build 3 deterministic factor baselines implemented. No live market-data provider, weighted scoring engine, decision engine, or order execution is connected.
+> Status: Build 1 candle engine, Build 2 provider-neutral feed contract/synchronizer, Build 3 four-factor baselines, and the Price Action + SNR enhancement are implemented. No live market-data provider, weighted scoring engine, decision engine, or order execution is connected.
 
 ## Isolation guarantee
 
@@ -14,7 +14,7 @@ This repository is independent from the existing Stockity bot. Do not copy, modi
 |---|---:|
 | Timeframe | M1 |
 | Trend Direction | 30% |
-| Price Action | 25% |
+| Price Action + SNR | 25% |
 | Momentum | 25% |
 | Candlestick Confirmation | 20% |
 | Score range | 0–100 |
@@ -30,7 +30,7 @@ Weights and decision thresholds remain provisional until approved and validated.
 - `datafeed/`: provider-neutral M1 payload contract and synchronized history snapshots
 - `docs/`: architecture and engineering decisions
 - `engine/`: M1 candle validation, sequencing, and immutable snapshots
-- `factors/`: four independent deterministic baseline evaluators
+- `factors/`: four independent evaluators, including Price Action + SNR
 - `scoring/`: weighted score aggregation (planned)
 - `signals/`: decision gates and signal lifecycle (planned)
 - `tests/`: unit, integration, and regression tests
@@ -49,7 +49,7 @@ Weights and decision thresholds remain provisional until approved and validated.
 ## Milestones
 
 1. M1 candle data contract, validation, and synchronization — implemented; external provider connection remains pending.
-2. Four deterministic factor baselines — implemented; predictive validation remains pending.
+2. Four factor evaluators — implemented; Price Action includes causal SNR zones. Predictive validation remains pending.
 3. Weighted scoring and BUY/SELL/WAIT decision engine — next.
 4. Dashboard, history, and outcome evaluation.
 5. CI, reproducible builds, and release automation.
