@@ -104,9 +104,11 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(14)
-            y = dp(220)
+            // Default placement matches the reference screenshot: upper-left,
+            // just below the status bar. The bubble remains freely draggable.
+            gravity = Gravity.TOP or Gravity.START
+            x = dp(12)
+            y = dp(48)
         }
         attachDrag(view, params)
         windowManager.addView(view, params)
@@ -138,7 +140,13 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                         val metrics = resources.displayMetrics
                         val maxX = (metrics.widthPixels - v.width).coerceAtLeast(0)
                         val maxY = (metrics.heightPixels - v.height).coerceAtLeast(0)
-                        params.x = (startX - dxFloat.toInt()).coerceIn(0, maxX)
+                        val horizontalDelta = dxFloat.toInt()
+                        params.x = if ((params.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT ||
+                            (params.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.START) {
+                            (startX + horizontalDelta).coerceIn(0, maxX)
+                        } else {
+                            (startX - horizontalDelta).coerceIn(0, maxX)
+                        }
                         params.y = (startY + dyFloat.toInt()).coerceIn(0, maxY)
                         runCatching { windowManager.updateViewLayout(v, params) }
                     }
