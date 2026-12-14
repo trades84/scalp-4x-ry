@@ -395,16 +395,17 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         val panelVisible = visualPrefs.getBoolean("panel_visible", false)
         val frameAgeLabel = when {
             frameAgeSeconds < 0L -> " • Belum ada frame baru"
-            panelVisible -> " • Frame terakhir sebelum panel dibuka, umur ${frameAgeSeconds} dtk"
-            else -> " • Frame terbaru umur ${frameAgeSeconds} dtk"
+            frameAgeSeconds > 3L -> " • Snapshot kedaluwarsa: umur ${frameAgeSeconds} dtk"
+            else -> " • Snapshot terbaru: umur ${frameAgeSeconds} dtk"
         }
         val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia")
             ?: "Kandidat OHLC: belum tersedia"
+        val snapshotPrefix = if (panelVisible) "SNAPSHOT TERAKHIR • PEMBACAAN DIJEDA: " else ""
         box.findViewWithTag<TextView>("visual_candidate")?.text =
-            (if (panelVisible) "DATA LAMA / JANGAN DIPAKAI: $rawCandidate" else rawCandidate) +
+            snapshotPrefix + rawCandidate +
                 " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
         val visualDetail = if (panelVisible) {
-            "Panel menutupi grafik. Data kandidat di bawah berasal dari frame sebelum panel dibuka. Minimalkan panel untuk memulai pengambilan frame baru."
+            "Panel sedang terbuka sehingga capture dijeda. Angka di atas adalah snapshot terakhir sebelum panel dibuka, bukan pembacaan live."
         } else {
             visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
         }
