@@ -4,16 +4,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Mapping
 
-from engine.candle import Candle, CandleSnapshot, M1CandleEngine
+from engine.candle import Candle, CandleHistorySnapshot, CandleSnapshot, M1CandleEngine
 from .adapter import normalize_payload
 
 
 class CandleSynchronizer:
     """Owns the canonical ingestion path used by all downstream evaluators.
-
-    The synchronizer does not poll a provider itself. The application/feed loop
-    supplies each provider payload once; all factor evaluators should receive the
-    exact same CandleSnapshot returned by snapshot().
+n    Feed payloads are accepted once; factors receive one shared history snapshot.
     """
 
     def __init__(self, max_age_seconds: float = 90.0) -> None:
@@ -29,6 +26,12 @@ class CandleSynchronizer:
 
     def snapshot(self, symbol: str, now: datetime | str | None = None) -> CandleSnapshot:
         return self._engine.snapshot(symbol, now=now)
+
+    def history_snapshot(
+        self, symbol: str, limit: int, now: datetime | str | None = None
+    ) -> CandleHistorySnapshot:
+        """Return one immutable, contiguous M1 history ending at the live snapshot."""
+        return self._engine.history_snapshot(symbol, limit=limit, now=now)
 
     def latest_candle(self, symbol: str) -> Candle | None:
         return self._engine.latest_candle(symbol)
