@@ -117,21 +117,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             else -> 0xFF147D68.toInt()
         }
         view.background = rounded(color, 100f)
-        if (state == "READING") {
-            val started = prefs.getLong("calibration_started_at", 0L)
-            val elapsed = ((System.currentTimeMillis() - started).coerceAtLeast(0L) / 1000L).coerceAtMost(180L)
-            view.text = "4X\n%02d:%02d".format(elapsed / 60L, elapsed % 60L)
-            view.textSize = 11f
-        } else if (state == "CALIBRATION_DONE") {
-            view.text = "4X\n3m"
-            view.textSize = 11f
-        } else {
-            view.text = "4X"
-            view.textSize = 15f
-        }
+        // Bubble is a launcher/status marker only; it never shows a countdown.
+        view.text = "4X"
+        view.textSize = 15f
         view.contentDescription = when (state) {
             "READING" -> "4X • Pembacaan visual berlangsung"
-            "CALIBRATION_DONE" -> "4X • Sampel 3 menit terkumpul, menunggu validasi"
+            "CALIBRATION_DONE" -> "4X • Kandidat visual menunggu validasi"
             "VALIDATED" -> "4X • OHLC tervalidasi"
             "ERROR" -> "4X • Pembacaan visual bermasalah"
             else -> "Buka panel SCALP 4X RY"
