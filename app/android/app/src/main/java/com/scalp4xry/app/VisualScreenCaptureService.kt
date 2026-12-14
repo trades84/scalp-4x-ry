@@ -138,6 +138,7 @@ class VisualScreenCaptureService : Service() {
                     marketPrefs.edit()
                         .putString("visual_ohlc_candidate", "Kandidat ditahan: identitas market/timeframe belum terbaca")
                         .putString("ohlc_status", "Menunggu identitas aset dan timeframe yang terbaca jelas.")
+                        .putString("axis_calibration_status", "DITAHAN • identitas market/timeframe belum terbaca.")
                         .apply()
                     return@addOnSuccessListener
                 }
@@ -149,6 +150,7 @@ class VisualScreenCaptureService : Service() {
                         .putLong("last_frame_ms", 0L)
                         .putInt("analyzed_frames", 0)
                         .putInt("axis_price_labels", 0)
+                        .putString("axis_calibration_status", "MENUNGGU • market berubah; menanti frame baru untuk kalibrasi.")
                         .putInt("detected_candle_candidates", 0)
                         .putInt("candle_color_columns", 0)
                         .putString("ohlc_status", "Identitas market berubah. Data market sebelumnya dibuang; kalibrasi harga dimulai ulang.")
@@ -172,6 +174,7 @@ class VisualScreenCaptureService : Service() {
                     .putString("ocr_chart_text", relevant.joinToString(" | "))
                     .putInt("candle_color_columns", colorColumns)
                     .putInt("axis_price_labels", visual.axisMarks)
+                    .putString("axis_calibration_status", visual.axisCalibrationStatus)
                     .putInt("detected_candle_candidates", visual.detectedCandles)
                     .putString("visual_ohlc_candidate", candidateText)
                     .putString("visual_ohlc_series", candleSeries)
