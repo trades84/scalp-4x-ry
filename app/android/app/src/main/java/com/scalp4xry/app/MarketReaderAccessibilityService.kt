@@ -41,7 +41,13 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private val targetPackage = "com.stockity.trading"
     private val uiHandler = Handler(Looper.getMainLooper())
     private val bubbleStatusPoll = object : Runnable {
-        override fun run() { updateBubbleStatus(); uiHandler.postDelayed(this, 1000L) }
+        override fun run() {
+            updateBubbleStatus()
+            // Keep frame age and pause/resume status live even when the market
+            // app emits no accessibility text-change event.
+            if (expanded) refreshPanel()
+            uiHandler.postDelayed(this, 1000L)
+        }
     }
 
     override fun onServiceConnected() {
