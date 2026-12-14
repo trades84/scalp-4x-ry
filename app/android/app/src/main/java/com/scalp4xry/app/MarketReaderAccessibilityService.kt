@@ -13,6 +13,8 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.os.Handler
+import android.os.Looper
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
@@ -36,6 +38,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var latestTimeframe = "Belum terbaca"
     private var ohlcStatus = "OHLC M1 belum tervalidasi."
     private val targetPackage = "com.stockity.trading"
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val bubbleStatusPoll = object : Runnable {
+        override fun run() { updateBubbleStatus(); uiHandler.postDelayed(this, 1000L) }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -50,6 +56,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
+        uiHandler.post(bubbleStatusPoll)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -90,6 +97,29 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         for (i in 0 until node.childCount) {
             collectVisibleText(node.getChild(i), out, depth + 1)
             if (out.size >= 50) break
+        }
+    }
+
+    private fun updateBubbleStatus() {
+        val view = bubble ?: return
+        val prefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
+        val state = prefs.getString("bubble_state", "IDLE") ?: "IDLE"
+        val captureActive = state == "READING" || state == "CALIBRATION_DONE"
+        if (captureActive && expanded) hidePanel()
+        val color = when (state) {
+            "READING" -> 0xFF2878D0.toInt()
+            "CALIBRATION_DONE" -> 0xFFFFA726.toInt()
+            "VALIDATED" -> 0xFF159B70.toInt()
+            "ERROR" -> 0xFFD94343.toInt()
+            else -> 0xFF147D68.toInt()
+        }
+        view.background = rounded(color, 100f)
+        view.contentDescription = when (state) {
+            "READING" -> "4X • Pembacaan visual berlangsung"
+            "CALIBRATION_DONE" -> "4X • Sampel 3 menit terkumpul, menunggu validasi"
+            "VALIDATED" -> "4X • OHLC tervalidasi"
+            "ERROR" -> "4X • Pembacaan visual bermasalah"
+            else -> "Buka panel SCALP 4X RY"
         }
     }
 
@@ -275,7 +305,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.findViewWithTag<TextView>("visual_status")?.text =
             visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan") ?: "Pembacaan visual belum diaktifkan"
         box.findViewWithTag<TextView>("visual_candidate")?.text =
-            visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia"
+            (visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia") +
+                " • Frame: " + visualPrefs.getInt("analyzed_frames", 0)
         box.findViewWithTag<TextView>("status")?.text =
             "$ohlcStatus. Hasil visual masih kandidat dan belum boleh memicu sinyal. Eksekusi broker nonaktif."
     }
@@ -308,6 +339,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     override fun onInterrupt() { hidePanel() }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(bubbleStatusPoll)
         hidePanel()
         bubble?.let { runCatching { windowManager.removeView(it) } }
         bubble = null
