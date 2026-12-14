@@ -21,12 +21,12 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
 
     signingConfigs {
         if (hasReleaseSigning) {
-            create("stableDebug") {
+            create("stableRelease") {
                 storeFile = file(signingStoreFile!!)
                 storePassword = signingStorePassword
                 keyAlias = signingKeyAlias
@@ -36,9 +36,11 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
+        getByName("debug")
+        getByName("release") {
+            isMinifyEnabled = false
             if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("stableDebug")
+                signingConfig = signingConfigs.getByName("stableRelease")
             }
         }
     }
