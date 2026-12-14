@@ -45,9 +45,20 @@ internal object VisibleOhlcParser {
         fun required(key: String): String =
             requireNotNull(fields[key]) { "Label $key belum terbaca" }
 
-        val symbol = required("symbol").uppercase()
-        require(symbolPattern.matches(symbol)) { "Format simbol tidak valid" }
-        require(required("timeframe").uppercase() == "M1") { "Timeframe bukan M1" }
+        // Check candle values first so diagnostics identify the actual missing
+        // chart data instead of misleadingly reporting a missing instrument label.
+        fun price(key: String): Double {
+            val raw = required(key)
+            require(numberPattern.matches(raw)) { "Format harga $key tidak valid" }
+            val value = raw.toDouble()
+            require(value.isFinite() && value > 0.0) { "Harga $key harus positif dan finite" }
+            return value
+        }
+
+        val open = price("open")
+        val high = price("high")
+        val low = price("low")
+        val close = price("close")
 
         val openTime = try {
             OffsetDateTime.parse(required("open_time"))
@@ -61,19 +72,10 @@ internal object VisibleOhlcParser {
         val closed = fields["is_closed"]?.equals("true", ignoreCase = true) == true ||
             fields["status"]?.equals("closed", ignoreCase = true) == true
         require(closed) { "Candle belum dinyatakan tertutup" }
+        require(required("timeframe").uppercase() == "M1") { "Timeframe bukan M1" }
 
-        fun price(key: String): Double {
-            val raw = required(key)
-            require(numberPattern.matches(raw)) { "Format harga $key tidak valid" }
-            val value = raw.toDouble()
-            require(value.isFinite() && value > 0.0) { "Harga $key harus positif dan finite" }
-            return value
-        }
-
-        val open = price("open")
-        val high = price("high")
-        val low = price("low")
-        val close = price("close")
+        val symbol = required("symbol").uppercase()
+        require(symbolPattern.matches(symbol)) { "Format simbol tidak valid" }
         require(high >= maxOf(open, low, close)) { "Nilai High tidak konsisten dengan OHLC" }
         require(low <= minOf(open, high, close)) { "Nilai Low tidak konsisten dengan OHLC" }
 
