@@ -217,6 +217,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         if (panel != null) {
             expanded = true
             panel?.visibility = View.VISIBLE
+            getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
+                .putBoolean("panel_visible", true)
+                .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
+                .apply()
             refreshPanel()
             return
         }
@@ -296,6 +300,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         panel = box
         expanded = true
         fullScreen = false
+        getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
+            .putBoolean("panel_visible", true)
+            .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
+            .apply()
     }
 
     private fun attachPanelDrag(handle: View) {
@@ -400,6 +408,10 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         panelParams = null
         expanded = false
         fullScreen = false
+        getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
+            .putBoolean("panel_visible", false)
+            .putString("capture_status", "Pembacaan visual aktif • 1 frame/detik")
+            .apply()
         current?.let { view -> runCatching { windowManager.removeView(view) } }
     }
 
