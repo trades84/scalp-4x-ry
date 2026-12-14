@@ -319,8 +319,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.findViewWithTag<TextView>("visual_candidate")?.text =
             (visualPrefs.getString("visual_ohlc_candidate", "Kandidat OHLC: belum tersedia") ?: "Kandidat OHLC: belum tersedia") +
                 " • Frame: " + visualPrefs.getInt("analyzed_frames", 0)
+        val visualDetail = visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
+        val diagnostics = "Label harga: " + visualPrefs.getInt("axis_price_labels", 0) +
+            " • Kandidat candle: " + visualPrefs.getInt("detected_candle_candidates", 0) +
+            " • Kolom warna: " + visualPrefs.getInt("candle_color_columns", 0)
         box.findViewWithTag<TextView>("status")?.text =
-            "$ohlcStatus. Hasil visual masih kandidat dan belum boleh memicu sinyal. Eksekusi broker nonaktif."
+            "$visualDetail\\n$diagnostics\\n$ohlcStatus. Sinyal tetap WAIT sampai validasi lengkap; eksekusi broker nonaktif."
     }
 
     private fun hidePanel() {
