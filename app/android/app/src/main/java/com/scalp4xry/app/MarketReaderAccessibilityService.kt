@@ -311,6 +311,14 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
             .apply()
         refreshPanel()
+        // MediaProjection includes accessibility overlays in its captured frame.
+        // Keep the panel available briefly for inspection, then minimize it so
+        // the chart is unobstructed and visual sampling can resume automatically.
+        uiHandler.postDelayed({
+            val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
+            val captureActive = visualPrefs.getString("bubble_state", "IDLE") == "READING"
+            if (captureActive && expanded && panel === box) hidePanel()
+        }, 4_000L)
     }
 
     private fun attachPanelDrag(handle: View) {
