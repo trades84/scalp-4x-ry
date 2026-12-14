@@ -64,8 +64,14 @@ class Candle:
         if self.open_time.second != 0 or self.open_time.microsecond != 0:
             raise CandleError("M1 open_time must be aligned to an exact minute")
         values = (self.open, self.high, self.low, self.close)
-        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
-            raise CandleError("OHLC values must be finite numbers")
+        # bool is a subclass of int in Python, but must never represent market prices.
+        if not all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            for value in values
+        ):
+            raise CandleError("OHLC values must be finite numbers (boolean values are invalid)")
         if min(values) <= 0:
             raise CandleError("OHLC values must be greater than zero")
         if self.high < max(self.open, self.close, self.low):
@@ -73,7 +79,12 @@ class Candle:
         if self.low > min(self.open, self.close, self.high):
             raise CandleError("low must be <= open, close, and high")
         if self.volume is not None:
-            if not isinstance(self.volume, (int, float)) or not math.isfinite(self.volume) or self.volume < 0:
+            if (
+                not isinstance(self.volume, (int, float))
+                or isinstance(self.volume, bool)
+                or not math.isfinite(self.volume)
+                or self.volume < 0
+            ):
                 raise CandleError("volume must be a finite non-negative number")
         if self.is_closed is not True:
             raise CandleError("only explicitly closed candles may enter the evaluation engine")
@@ -125,8 +136,13 @@ class CandleHistorySnapshot:
 
 class M1CandleEngine:
     def __init__(self, max_age_seconds: float = 90.0) -> None:
-        if not math.isfinite(max_age_seconds) or max_age_seconds < 0:
-            raise ValueError("max_age_seconds must be finite and non-negative")
+        if (
+            isinstance(max_age_seconds, bool)
+            or not isinstance(max_age_seconds, (int, float))
+            or not math.isfinite(max_age_seconds)
+            or max_age_seconds < 0
+        ):
+            raise ValueError("max_age_seconds must be a finite non-negative number")
         self.max_age_seconds = float(max_age_seconds)
         self._latest: Dict[str, Candle] = {}
         self._history: Dict[str, list[Candle]] = {}
