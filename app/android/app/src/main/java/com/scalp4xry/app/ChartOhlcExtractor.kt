@@ -9,7 +9,7 @@ import kotlin.math.min
 /** Extracts candle pixels and maps them to prices only after price-axis validation. */
 internal object ChartOhlcExtractor {
     data class Candle(val xCenter: Int, val open: Double, val high: Double, val low: Double, val close: Double, val bullish: Boolean)
-    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList())
+    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList(), val axisCalibrationStatus: String = "MENUNGGU • menanti frame dan label harga sumbu kanan.")
     private data class Mark(val y: Double, val price: Double, val left: Int)
     private data class PixelColumn(val x: Int, val ys: IntArray, val green: Int, val red: Int) {
         val direction: Int get() = if (green > red) 1 else -1
@@ -42,19 +42,22 @@ internal object ChartOhlcExtractor {
         val roiRight = min((bitmap.width * 0.80f).toInt(), (axisLeft - 4).coerceAtLeast(roiLeft + 80))
             .coerceAtMost(bitmap.width - 1)
 
+        val calibration = if (marks.size >= 3) calibrateAxis(marks.map { AxisLabel(it.y, it.price) }) else null
+        val axisCalibrationStatus = when {
+            marks.size < 3 -> "MENUNGGU • perlu minimal 3 label harga sumbu kanan; terdeteksi ${marks.size}."
+            calibration == null -> "DITOLAK • label harga tidak membentuk skala linear yang konsisten."
+            else -> "LOLOS UJI INTERNAL • ${marks.size} label; fit linear dan residual memenuhi batas. Belum diverifikasi pada chart nyata."
+        }
         val pixelCandles = detectCandlePixels(bitmap, roiLeft, roiRight, plotTop, plotBottom)
         if (pixelCandles.size < 8) {
             return Result(marks.size, pixelCandles.size, null,
-                "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.")
+                "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.", axisCalibrationStatus = axisCalibrationStatus)
         }
-        if (marks.size < 3) {
-            return Result(marks.size, pixelCandles.size, null,
-                "Bentuk candle terdeteksi, tetapi minimal tiga label harga sumbu kanan diperlukan untuk konversi ke harga.")
-        }
-
-        val calibration = calibrateAxis(marks.map { AxisLabel(it.y, it.price) }) ?: return Result(
+        if (calibration == null) return Result(
             marks.size, pixelCandles.size, null,
-            "Kalibrasi ditolak: minimal tiga label harga harus membentuk skala linear yang konsisten."
+            if (marks.size < 3) "Bentuk candle terdeteksi, tetapi minimal tiga label harga sumbu kanan diperlukan untuk konversi ke harga."
+            else "Kalibrasi ditolak: label harga tidak membentuk skala linear yang konsisten.",
+            axisCalibrationStatus = axisCalibrationStatus
         )
 
         // A valid linear fit is not enough if it relies on extrapolating far
@@ -76,7 +79,7 @@ internal object ChartOhlcExtractor {
             val close = if (px.bullish) bodyTop else bodyBottom
             val values = listOf(open, high, low, close)
             if (!values.all { it.isFinite() && it > 0.0 }) return@mapNotNull null
-            val tolerance = max(abs(high - low) * 0.015, abs(calibration.slope) * 2.0)
+            val tolerance = max(abs(high - low) * 0.015, abs(calibration.pricePerPixel) * 2.0)
             if (high + tolerance < max(open, close) || low - tolerance > min(open, close)) return@mapNotNull null
             if (high < low) return@mapNotNull null
             Candle(px.xCenter, open, high, low, close, px.bullish)
@@ -84,7 +87,7 @@ internal object ChartOhlcExtractor {
 
         if (candles.size < 8) {
             return Result(marks.size, candles.size, null,
-                "Validasi geometri menolak hasil: hanya ${candles.size}/${pixelCandles.size} candle konsisten dengan wick, body, dan area kalibrasi. OHLC ditahan.")
+                "Validasi geometri menolak hasil: hanya ${candles.size}/${pixelCandles.size} candle konsisten dengan wick, body, dan area kalibrasi. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus)
         }
 
         // Reject implausible horizontal spacing: a merged candle or a large
@@ -93,13 +96,14 @@ internal object ChartOhlcExtractor {
         val medianGap = gaps.sorted().let { it[it.size / 2].toDouble() }
         if (medianGap < 2.0 || gaps.any { it < medianGap * 0.45 || it > medianGap * 2.8 }) {
             return Result(marks.size, candles.size, null,
-                "Urutan candle visual tidak beraturan; kemungkinan ada candle tergabung/terlewat. OHLC ditahan.")
+                "Urutan candle visual tidak beraturan; kemungkinan ada candle tergabung/terlewat. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus)
         }
 
         return Result(
             marks.size, candles.size, candles.last(),
             "Ekstraksi OHLC visual berhasil untuk ${candles.size} candle; geometri badan/sumbu dan skala harga lolos pemeriksaan internal. Identitas waktu M1 tetap harus dipastikan terpisah.",
-            candles
+            candles,
+            axisCalibrationStatus
         )
     }
 
