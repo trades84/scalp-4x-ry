@@ -30,6 +30,9 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var fullScreen = false
     private var panelParams: WindowManager.LayoutParams? = null
     private var latestText = "Menunggu teks market yang dapat diakses."
+    private var latestValues: List<String> = emptyList()
+    private var latestOhlc: VisibleM1Ohlc? = null
+    private var ohlcStatus = "OHLC M1 belum terbaca."
     private val targetPackage = "com.stockity.trading"
 
     override fun onServiceConnected() {
@@ -53,7 +56,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         val values = mutableListOf<String>()
         collectVisibleText(root, values, 0)
         if (values.isNotEmpty()) {
-            latestText = values.distinct().take(18).joinToString(" • ")
+            latestValues = values.distinct()
+            latestText = latestValues.take(18).joinToString(" • ")
+            val parsed = VisibleOhlcParser.parse(latestValues)
+            latestOhlc = parsed.getOrNull()
+            ohlcStatus = latestOhlc?.let { "OHLC M1 tervalidasi secara lokal: ${it.openTime}" }
+                ?: "OHLC M1 belum tervalidasi: ${parsed.exceptionOrNull()?.message ?: "label belum lengkap"}"
             refreshPanel()
         }
     }
@@ -185,7 +193,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         })
         box.addView(label("Data teks Stockity yang terbaca:", 11f, 0xFF9AAAC3.toInt(), false))
         box.addView(label(latestText, 11f, Color.WHITE, false).apply { tag = "market_text" })
-        box.addView(label("Skor belum dihitung • menunggu pemetaan candle M1", 10f, 0xFFFFC078.toInt(), false).apply {
+        box.addView(label("OHLC: belum tervalidasi", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
+        box.addView(label("Skor belum dihitung • sinyal tetap WAIT sampai seluruh validasi feed selesai", 10f, 0xFFFFC078.toInt(), false).apply {
             tag = "status"
             setPadding(0, dp(10), 0, 0)
         })
@@ -234,8 +243,12 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private fun refreshPanel() {
         val box = panel ?: return
         box.findViewWithTag<TextView>("market_text")?.text = latestText
+        box.findViewWithTag<TextView>("ohlc")?.apply {
+            text = latestOhlc?.display() ?: "OHLC: belum tervalidasi"
+            setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
+        }
         box.findViewWithTag<TextView>("status")?.text =
-            "Teks terbaca lokal. Belum ada data OHLC M1 terverifikasi."
+            "$ohlcStatus. Analisis sinyal dan eksekusi broker tetap nonaktif."
     }
 
     private fun hidePanel() {
