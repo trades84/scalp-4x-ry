@@ -24,7 +24,7 @@ internal object ChartOhlcExtractor {
             if(p<=0.0) return@mapNotNull null
             Mark(box.centerY().toDouble(),p)
         }.distinctBy { (it.y/3.0).toInt() to it.price }.sortedBy { it.y }
-        if(marks.size<2) return Result(marks.size,0,null,"Label skala harga kanan kurang dari dua.")
+        if(marks.size<3) return Result(marks.size,0,null,"Minimal tiga label harga sumbu kanan harus terbaca.")
         val cal=calibrate(marks) ?: return Result(marks.size,0,null,"Kalibrasi sumbu harga tidak konsisten.")
         val axisLeft=lines.mapNotNull { it.boundingBox?.takeIf { b -> b.centerX()>bitmap.width*0.68f }?.left }.minOrNull()
             ?: (bitmap.width*0.88f).toInt()
@@ -40,8 +40,11 @@ internal object ChartOhlcExtractor {
         val candles=detectConnectedCandles(bitmap,roiLeft,roiRight,roiTop,roiBottom,cal)
             .sortedBy { it.xCenter }
         val latest=candles.lastOrNull()
-        return if(latest==null) Result(marks.size,0,null,"Sumbu terkalibrasi, tetapi candle belum terdeteksi konsisten.")
-        else Result(marks.size,candles.size,latest,"Skala harga terkalibrasi; kandidat candle terdeteksi. Timestamp dan status candle tertutup masih wajib diverifikasi.")
+        return when {
+            candles.size < 8 -> Result(marks.size,candles.size,null,"Hanya ${candles.size} candle visual terdeteksi; minimal 8 kandidat diperlukan. OHLC ditahan agar tidak menampilkan angka dari deteksi parsial.")
+            latest == null -> Result(marks.size,candles.size,null,"Candle terbaru belum terdeteksi konsisten.")
+            else -> Result(marks.size,candles.size,latest,"Skala harga terkalibrasi; kandidat visual terdeteksi. Simbol, waktu M1, dan status candle tertutup tetap wajib diverifikasi.")
+        }
     }
 
     /**
