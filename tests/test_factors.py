@@ -113,5 +113,42 @@ class FactorTests(unittest.TestCase):
             PriceActionFactor().evaluate(context)
 
 
+    def test_snr_confirms_resistance_breakout_only_on_close(self):
+        from factors.evaluators import PriceZone
+        candles = make_history([1.1000] * 14 + [1.1005],
+                               (1.1001, 1.1006, 1.1000, 1.1005)).candles
+        zone = PriceZone(1.1000, 1.0998, 1.1002, 3, 8)
+        direction, reason = PriceActionFactor()._snr_direction(candles, [zone], 0.0004)
+        self.assertEqual(direction, 0.90)
+        self.assertIn("breakout", reason)
+
+    def test_snr_confirms_bearish_resistance_rejection(self):
+        from factors.evaluators import PriceZone
+        candles = make_history([1.0997] * 14 + [1.0996],
+                               (1.0997, 1.1000, 1.0995, 1.0996)).candles
+        zone = PriceZone(1.1000, 1.0998, 1.1002, 3, 8)
+        direction, reason = PriceActionFactor()._snr_direction(candles, [zone], 0.0004)
+        self.assertLess(direction, 0)
+        self.assertIn("resistance rejection", reason)
+
+    def test_snr_confirms_bullish_retest_after_breakout(self):
+        from factors.evaluators import PriceZone
+        candles = make_history([1.1005] * 14 + [1.1004],
+                               (1.1005, 1.1006, 1.1001, 1.1004)).candles
+        zone = PriceZone(1.1000, 1.0998, 1.1002, 3, 8)
+        direction, reason = PriceActionFactor()._snr_direction(candles, [zone], 0.0004)
+        self.assertEqual(direction, 0.80)
+        self.assertIn("retest", reason)
+
+    def test_snr_confirms_support_breakdown_on_close(self):
+        from factors.evaluators import PriceZone
+        candles = make_history([1.1005] * 14 + [1.0995],
+                               (1.1004, 1.1005, 1.0994, 1.0995)).candles
+        zone = PriceZone(1.1000, 1.0998, 1.1002, 3, 8)
+        direction, reason = PriceActionFactor()._snr_direction(candles, [zone], 0.0004)
+        self.assertEqual(direction, -0.90)
+        self.assertIn("breakdown", reason)
+
+
 if __name__ == "__main__":
     unittest.main()
