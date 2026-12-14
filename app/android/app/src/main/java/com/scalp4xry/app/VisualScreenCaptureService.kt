@@ -102,7 +102,7 @@ class VisualScreenCaptureService : Service() {
 
     private fun analyze(image: Image) {
         val fullBitmap = toBitmap(image) ?: return
-        val scale = minOf(1f, 720f / fullBitmap.width.toFloat())
+        val scale = minOf(1f, 900f / fullBitmap.width.toFloat())
         val bitmap = if (scale < 1f) {
             Bitmap.createScaledBitmap(fullBitmap, (fullBitmap.width * scale).toInt(),
                 (fullBitmap.height * scale).toInt(), true).also { fullBitmap.recycle() }
@@ -155,8 +155,8 @@ class VisualScreenCaptureService : Service() {
                 val r = (c shr 16) and 255
                 val g = (c shr 8) and 255
                 val b = c and 255
-                if ((g > 105 && g > r * 1.28 && g > b * 1.12) ||
-                    (r > 145 && r > g * 1.28 && r > b * 1.15)) hits++
+                if ((g >= 85 && g > r * 1.08 && g > b * 1.03) ||
+                    (r >= 110 && r > g * 1.10 && r > b * 1.04)) hits++
             }
             if (hits >= 2) count++
         }
