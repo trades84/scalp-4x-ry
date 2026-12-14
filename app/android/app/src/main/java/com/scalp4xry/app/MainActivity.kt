@@ -1,0 +1,224 @@
+package com.scalp4xry.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Canvas = Color(0xFF0B1020)
+private val Panel = Color(0xFF151D31)
+private val Muted = Color(0xFF91A0B8)
+private val Accent = Color(0xFF63D6B0)
+private val Blue = Color(0xFF78A9FF)
+private val Orange = Color(0xFFFFC078)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ScalpApp() }
+    }
+}
+
+@Composable
+private fun ScalpApp() {
+    var selected by remember { mutableIntStateOf(0) }
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Canvas, surface = Panel, primary = Accent,
+        secondary = Blue, onBackground = Color.White, onSurface = Color.White
+    )) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    when (selected) {
+                        0 -> DashboardScreen()
+                        1 -> SignalsScreen()
+                        else -> HistoryScreen()
+                    }
+                }
+                NavigationBar(containerColor = Panel, contentColor = Accent) {
+                    listOf("Dashboard", "Sinyal", "Riwayat").forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selected == index,
+                            onClick = { selected = index },
+                            icon = { Text(listOf("⌂", "⌁", "◷")[index], fontSize = 20.sp) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp)) {
+        Text("SCALP 4X RY", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("M1 SCALPING SYSTEM", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("●", color = Orange, fontSize = 10.sp)
+            Text("DATA MARKET BELUM TERHUBUNG", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen() {
+    Header()
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelCard {
+            Text("KEPUTUSAN TERKINI", color = Muted, fontSize = 11.sp, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("WAIT", color = Orange, fontSize = 34.sp, fontWeight = FontWeight.Black)
+            Text("Menunggu koneksi data candle M1 yang valid.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Metric("BUY", "—", Accent, Modifier.weight(1f))
+                Metric("SELL", "—", Color(0xFFFF8585), Modifier.weight(1f))
+                Metric("WAIT", "—", Orange, Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricCard("SKOR BUY", "—", Modifier.weight(1f))
+            MetricCard("SKOR SELL", "—", Modifier.weight(1f))
+        }
+        PanelCard {
+            SectionTitle("EMPAT FAKTOR")
+            FactorLine("Trend Direction", "30%")
+            FactorLine("Price Action + SNR", "25%")
+            FactorLine("Momentum", "25%")
+            FactorLine("Candlestick Confirmation", "20%")
+            Spacer(Modifier.height(8.dp))
+            Text("Bobot terkunci sesuai spesifikasi proyek.", color = Muted, fontSize = 11.sp)
+        }
+        PanelCard {
+            SectionTitle("STATUS SISTEM")
+            StatusLine("Timeframe", "M1")
+            StatusLine("Feed pasar", "Belum terhubung", Orange)
+            StatusLine("Eksekusi broker", "Nonaktif", Accent)
+            StatusLine("Riwayat sinyal", "Menunggu data")
+        }
+        Text("Tampilan aplikasi awal • belum menerima sinyal pasar real-time", color = Muted, fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 18.dp))
+    }
+}
+
+@Composable
+private fun SignalsScreen() {
+    Header()
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelCard {
+            SectionTitle("PANEL SINYAL")
+            Text("Belum ada sinyal yang diterima.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Sinyal akan ditampilkan setelah aplikasi dihubungkan ke layanan analisis dan data M1.", color = Muted, fontSize = 13.sp)
+        }
+        PanelCard {
+            SectionTitle("ATURAN KEPUTUSAN")
+            StatusLine("Skor minimum", "70")
+            StatusLine("Margin BUY/SELL minimum", "15")
+            StatusLine("Faktor searah minimum", "3")
+            StatusLine("Candle", "Harus tertutup")
+        }
+    }
+}
+
+@Composable
+private fun HistoryScreen() {
+    Header()
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelCard {
+            SectionTitle("RIWAYAT SINYAL")
+            Text("Belum ada catatan.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("Riwayat akan muncul setelah backend dan penyimpanan lokal diintegrasikan.", color = Muted, fontSize = 13.sp)
+        }
+        PanelCard {
+            SectionTitle("EVALUASI OUTCOME")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Metric("WIN", "—", Accent, Modifier.weight(1f))
+                Metric("LOSS", "—", Color(0xFFFF8585), Modifier.weight(1f))
+                Metric("NEUTRAL", "—", Orange, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Outcome adalah evaluasi pergerakan harga, bukan hasil transaksi broker.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun PanelCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(title, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+}
+
+@Composable
+private fun Metric(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier.background(Color(0xFF202B43), RoundedCornerShape(12.dp)).padding(12.dp)) {
+        Text(label, color = Muted, fontSize = 10.sp)
+        Text(value, color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.background(Panel, RoundedCornerShape(18.dp)).padding(16.dp)) {
+        Text(label, color = Muted, fontSize = 10.sp)
+        Text(value, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun FactorLine(name: String, weight: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(name, color = Color.White, fontSize = 13.sp)
+        Text(weight, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String, valueColor: Color = Color.White) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
