@@ -89,7 +89,7 @@ class SignalDecisionTests(unittest.TestCase):
         self.assertEqual(self.engine.evaluate(results, candle_is_closed=False).decision, Signal.WAIT)
 
     def test_insufficient_aligned_factors_forces_wait(self):
-        directions = [1.0, 1.0, -1.0, -1.0]
+        directions = [1.0, 1.0, -0.1, -0.1]
         results = [result(name, direction)
                    for name, direction in zip(DEFAULT_WEIGHTS, directions)]
         decision = self.engine.evaluate(results)
