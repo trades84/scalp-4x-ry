@@ -264,6 +264,8 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                     append("\\nValidasi OHLC: ").append(visualPrefs.getString("ohlc_status", "BELUM VALID"))
                     append("\\nDetail kandidat:\\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
                     append("\\nStatus: ").append(visualPrefs.getString("processing_status", "Belum ada proses"))
+                    append("\\nDetail kandidat candle:\\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
+                    append("\\nRiwayat 5 frame:\\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log berurutan"))
                     val reason = visualPrefs.getString("last_failure_reason", "") ?: ""
                     if (reason.isNotBlank()) append("\\nPenyebab: ").append(reason)
                 }
