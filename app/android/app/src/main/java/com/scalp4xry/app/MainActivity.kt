@@ -107,6 +107,7 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
     var pageTitle by remember { mutableStateOf("Stockity") }
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
     var loading by remember { mutableStateOf(true) }
+    var canNavigateBack by remember { mutableStateOf(false) }
     val webView = remember {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(11, 16, 32))
@@ -136,16 +137,18 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     if (url != null) pageUrl = url
                     loading = true
+                    canNavigateBack = view?.canGoBack() == true
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     if (url != null) pageUrl = url
                     loading = false
+                    canNavigateBack = view?.canGoBack() == true
                 }
             }
             loadUrl(STOCKITY_ENTRY_URL)
         }
     }
-    BackHandler(enabled = webView.canGoBack()) { webView.goBack() }
+    BackHandler(enabled = canNavigateBack) { if (webView.canGoBack()) webView.goBack() }
     DisposableEffect(webView) {
         onDispose { webView.stopLoading() }
     }
