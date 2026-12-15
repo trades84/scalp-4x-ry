@@ -252,22 +252,22 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                 val saved = visualPrefs.getLong("diagnostic_saved_ms", 0L)
                 diagnosticText = buildString {
                     append("Capture: ").append(if (saved > 0) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum ada")
-                    append("\\nFrame diterima: ").append(visualPrefs.getInt("received_frame_count", 0))
+                    append("\nFrame diterima: ").append(visualPrefs.getInt("received_frame_count", 0))
                     append(" • dianalisis: ").append(visualPrefs.getInt("analyzed_frames", 0))
                     append(" • kandidat: ").append(visualPrefs.getInt("detected_candle_candidates", 0))
-                    append("\\nLog frame terbaru:\\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log"))
-                    append("\\nUkuran: ").append(visualPrefs.getString("frame_size", "—"))
+                    append("\nLog frame terbaru:\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log"))
+                    append("\nUkuran: ").append(visualPrefs.getString("frame_size", "—"))
                     append(" • kandidat: ").append(visualPrefs.getInt("detected_candle_candidates", 0))
-                    append("\\nMarket: ").append(visualPrefs.getString("market_asset", "Belum terbaca"))
+                    append("\nMarket: ").append(visualPrefs.getString("market_asset", "Belum terbaca"))
                     append(" • TF: ").append(visualPrefs.getString("market_timeframe", "Belum terbaca"))
-                    append("\\nKalibrasi: ").append(visualPrefs.getString("axis_calibration_status", "MENUNGGU"))
-                    append("\\nValidasi OHLC: ").append(visualPrefs.getString("ohlc_status", "BELUM VALID"))
-                    append("\\nDetail kandidat:\\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
-                    append("\\nStatus: ").append(visualPrefs.getString("processing_status", "Belum ada proses"))
-                    append("\\nDetail kandidat candle:\\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
-                    append("\\nRiwayat 5 frame:\\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log berurutan"))
+                    append("\nKalibrasi: ").append(visualPrefs.getString("axis_calibration_status", "MENUNGGU"))
+                    append("\nValidasi OHLC: ").append(visualPrefs.getString("ohlc_status", "BELUM VALID"))
+                    append("\nDetail kandidat:\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
+                    append("\nStatus: ").append(visualPrefs.getString("processing_status", "Belum ada proses"))
+                    append("\nDetail kandidat candle:\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
+                    append("\nRiwayat 5 frame:\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log berurutan"))
                     val reason = visualPrefs.getString("last_failure_reason", "") ?: ""
-                    if (reason.isNotBlank()) append("\\nPenyebab: ").append(reason)
+                    if (reason.isNotBlank()) append("\nPenyebab: ").append(reason)
                 }
             }
             LaunchedEffect(Unit) { refreshDiagnostic() }
@@ -592,15 +592,15 @@ private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit
         val savedPath = prefs.getString("diagnostic_saved_path", "") ?: ""
         diagnosticStatus = buildString {
             append(if (bitmap != null) "GAMBAR DIAGNOSTIK TERBACA" else "GAMBAR DIAGNOSTIK BELUM TERSEDIA")
-            append("\\nTahap: ").append(processing)
-            append("\\nFrame diterima: ").append(if (received > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(received)) else "belum ada")
+            append("\nTahap: ").append(processing)
+            append("\nFrame diterima: ").append(if (received > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(received)) else "belum ada")
             append(" • ukuran: ").append(frameSize)
-            append("\\nFrame dianalisis: ").append(count).append(" • kandidat candle: ").append(candidates)
-            append("\\nTersimpan: ").append(if (saved > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum")
-            append("\\nLokasi: ").append(if (savedPath.isNotBlank()) savedPath else "belum ada")
-            if (failure.isNotBlank()) append("\\nPENYEBAB: ").append(failure)
-            if (path.isNotBlank() && bitmap == null) append("\\nPENYEBAB: file tercatat tetapi tidak dapat dibaca; file hilang/rusak atau akses ditolak.")
-            if (bitmap != null) append("\\nCatatan: kandidat visual belum berarti OHLC valid. Wajib dibandingkan dengan crosshair Stockity.")
+            append("\nFrame dianalisis: ").append(count).append(" • kandidat candle: ").append(candidates)
+            append("\nTersimpan: ").append(if (saved > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum")
+            append("\nLokasi: ").append(if (savedPath.isNotBlank()) savedPath else "belum ada")
+            if (failure.isNotBlank()) append("\nPENYEBAB: ").append(failure)
+            if (path.isNotBlank() && bitmap == null) append("\nPENYEBAB: file tercatat tetapi tidak dapat dibaca; file hilang/rusak atau akses ditolak.")
+            if (bitmap != null) append("\nCatatan: kandidat visual belum berarti OHLC valid. Wajib dibandingkan dengan crosshair Stockity.")
         }
     }
     LaunchedEffect(Unit) { loadDiagnostic() }
