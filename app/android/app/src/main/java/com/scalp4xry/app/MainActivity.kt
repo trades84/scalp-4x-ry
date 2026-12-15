@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
@@ -176,8 +177,16 @@ private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code
 @Composable
 private fun BrowserScreen(modifier: Modifier = Modifier, onToggleNavigation: () -> Unit) {
     val context = LocalContext.current
-    var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
+    val browserPrefs = remember(context.applicationContext) {
+        context.applicationContext.getSharedPreferences("scalp_browser_state", android.content.Context.MODE_PRIVATE)
+    }
+    val savedUrl = remember(browserPrefs) {
+        browserPrefs.getString("last_stockity_url", STOCKITY_ENTRY_URL)
+            ?.takeIf { it.startsWith("https://") } ?: STOCKITY_ENTRY_URL
+    }
+    var pageUrl by remember { mutableStateOf(savedUrl) }
     var popupSession by remember { mutableStateOf<GeckoSession?>(null) }
+    var rootSession: GeckoSession? = null
     val runtime = remember(context.applicationContext) {
         GeckoRuntime.getDefault(context.applicationContext)
     }
@@ -192,7 +201,12 @@ private fun BrowserScreen(modifier: Modifier = Modifier, onToggleNavigation: () 
                 perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
                 hasUserGesture: Boolean
             ) {
-                if (url != null) pageUrl = url
+                if (url != null) {
+                    pageUrl = url
+                    if (session === rootSession && url.startsWith("https://")) {
+                        browserPrefs.edit().putString("last_stockity_url", url).apply()
+                    }
+                }
             }
 
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
@@ -209,8 +223,8 @@ private fun BrowserScreen(modifier: Modifier = Modifier, onToggleNavigation: () 
         GeckoSession().apply {
             setContentDelegate(object : GeckoSession.ContentDelegate {})
             open(runtime)
-            loadUri(STOCKITY_ENTRY_URL)
-        }
+            loadUri(savedUrl)
+        }.also { rootSession = it }
     }
     val geckoView = remember(context) {
         GeckoView(context).apply {
