@@ -26,7 +26,7 @@ internal class MarketReaderEngine(private val weights: AutomaticWeightEngine) {
         if(lastMarketContext!=null&&lastMarketContext!=context) reset(context)
         lastMarketContext=context
         val openMs=ohlc.openTime.toInstant().toEpochMilli()
-        val candle=StrategyCandle(ohlc.symbol,openMs,ohlc.open,ohlc.high,ohlc.low,ohlc.close,null,true)
+        val candle=StrategyCandle(ohlc.symbol,openMs,ohlc.open,ohlc.high,ohlc.low,ohlc.close,ohlc.volume,true)
         if(openMs%60_000L!=0L||nowEpochMs<openMs+60_000L||nowEpochMs-(openMs+60_000L)>90_000L)
             return Update(false,"Waktu candle M1 belum sinkron atau snapshot kedaluwarsa.")
         val previous=history.lastOrNull()
