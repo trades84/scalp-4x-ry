@@ -38,6 +38,9 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var latestAsset = "Belum terbaca"
     private var latestTimeframe = "Belum terbaca"
     private var ohlcStatus = "OHLC M1 belum tervalidasi."
+    private val automaticWeights = AutomaticWeightEngine()
+    private val marketReader = MarketReaderEngine(automaticWeights)
+    private var latestDecisionText = "WAIT • menunggu 35 candle M1 tertutup dan data market tervalidasi."
     private val targetPackage = "com.stockity.trading"
     private val uiHandler = Handler(Looper.getMainLooper())
     private val bubbleStatusPoll = object : Runnable {
@@ -62,6 +65,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
             notificationTimeout = 250
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        automaticWeights.restore(getSharedPreferences("scalp_factor_strategy", MODE_PRIVATE))
         showBubble()
         uiHandler.post(bubbleStatusPoll)
     }
@@ -92,9 +96,20 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                 .apply()
             val parsed = VisibleOhlcParser.parse(latestValues)
             latestOhlc = parsed.getOrNull()
-            ohlcStatus = latestOhlc?.let {
-                "OHLC M1 tervalidasi secara lokal: ${it.openTime}"
-            } ?: "Waktu candle M1 belum tervalidasi dari teks layar; OHLC tetap dihitung dari visual candlestick."
+            val marketPrefs = getSharedPreferences("scalp_factor_strategy", MODE_PRIVATE)
+            val selectedLabels = marketPrefs.getStringSet("selected_factors", null)
+                ?: setOf("Price Action", "Support & Resistance (SNR)", "Trend", "Momentum")
+            val selected = selectedLabels.mapNotNull { label -> StrategyFactor.entries.firstOrNull { it.label == label } }.toSet()
+            if (latestOhlc != null) {
+                val update = marketReader.ingest(latestOhlc!!, selected, System.currentTimeMillis(), marketPrefs)
+                ohlcStatus = update.status
+                latestDecisionText = update.result?.let {
+                    "${it.decision.name} • BUY ${"%.1f".format(it.buyScore)}% / SELL ${"%.1f".format(it.sellScore)}% • ${it.reason}"
+                } ?: "WAIT • ${update.status}"
+            } else {
+                ohlcStatus = "OHLC tidak lengkap/label waktu/status candle tidak tersedia; data visual kandidat tidak boleh menjadi sinyal."
+                latestDecisionText = "WAIT • data OHLC berlabel dan waktu candle tertutup belum tervalidasi."
+            }
             refreshPanel()
         }
     }
@@ -397,6 +412,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private fun refreshPanel() {
         val box = panel ?: return
         box.findViewWithTag<TextView>("market_text")?.text = latestText
+        box.findViewWithTag<TextView>("decision")?.text = latestDecisionText
         box.findViewWithTag<TextView>("ohlc")?.apply {
             text = latestOhlc?.display() ?: "OHLC: belum tervalidasi"
             setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
