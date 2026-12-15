@@ -195,6 +195,7 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
     val prefs = remember(context) { context.getSharedPreferences("floating_layout", android.content.Context.MODE_PRIVATE) }
     val strategyPrefs = remember(context) { context.getSharedPreferences("scalp_factor_strategy", android.content.Context.MODE_PRIVATE) }
     var expanded by remember { mutableStateOf(false) }
+    var minimized by remember { mutableStateOf(false) }
     var fullImage by remember { mutableStateOf(false) }
     var selectedFactors by remember {
         mutableStateOf(strategyPrefs.getStringSet("selected_factors", null)?.toSet()
@@ -208,10 +209,9 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
     if (!visible) return
     if (!expanded) {
         Box(Modifier.fillMaxSize()) {
-            Box(
+            Row(
                 Modifier.offset { IntOffset(dragX, dragY) }
-                    .size(58.dp)
-                    .background(Accent, RoundedCornerShape(50))
+                    .background(Panel, RoundedCornerShape(18.dp))
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragEnd = { prefs.edit().putInt("compose_bubble_x", dragX).putInt("compose_bubble_y", dragY).apply() }
@@ -221,9 +221,23 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                             dragY = (dragY + amount.y.toInt()).coerceAtLeast(0)
                         }
                     }
-                    .clickable { expanded = true },
-                contentAlignment = Alignment.Center
-            ) { Text("4X", color = Canvas, fontWeight = FontWeight.Black, fontSize = 16.sp) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (minimized) {
+                    Box(Modifier.size(48.dp).background(Accent, RoundedCornerShape(50)).clickable { minimized = false; expanded = true },
+                        contentAlignment = Alignment.Center) { Text("4X", color = Canvas, fontWeight = FontWeight.Black) }
+                } else {
+                    Column(Modifier.widthIn(max = 230.dp).clickable { expanded = true }) {
+                        Text(visualPrefs.getString("market_asset", "Market belum terbaca") ?: "Market belum terbaca", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                        Text("WAIT • BUY — / SELL —", color = Orange, fontSize = 11.sp)
+                        Text("Countdown: — • " + (visualPrefs.getString("capture_status", "Reader menunggu") ?: "Reader menunggu"), color = Muted, fontSize = 9.sp, maxLines = 1)
+                    }
+                    Text("⛶", color = Accent, modifier = Modifier.clickable { expanded = true }.padding(6.dp))
+                    Text("−", color = Color.White, modifier = Modifier.clickable { minimized = true }.padding(6.dp))
+                }
+            }
         }
     } else {
         Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
