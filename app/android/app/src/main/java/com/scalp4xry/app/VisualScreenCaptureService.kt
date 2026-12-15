@@ -84,6 +84,15 @@ class VisualScreenCaptureService : Service() {
                 .putString("last_failure_reason", "")
                 .apply()
             android.util.Log.i("SCALP_VISUAL", "FRAME_RECEIVED at=" + receivedAt + " size=" + image.width + "x" + image.height)
+            if (!prefs().getBoolean("stockity_browser_visible", false)) {
+                prefs().edit()
+                    .putString("processing_status", "FRAME DITERIMA • SUMBER BUKAN BROWSER STOCKITY")
+                    .putString("last_failure_reason", "Tab Browser Stockity internal tidak sedang tampil. Frame Dashboard SCALP 4X RY tidak dianalisis.")
+                    .apply()
+                android.util.Log.w("SCALP_VISUAL", "FRAME_SKIPPED reason=stockity_browser_not_visible")
+                image.close()
+                return@setOnImageAvailableListener
+            }
             if (prefs().getBoolean("panel_visible", false)) {
                 prefs().edit()
                     .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
@@ -151,6 +160,14 @@ class VisualScreenCaptureService : Service() {
                 // Always extract and persist a diagnostic image before market identity checks.
                 // Previously the early returns below could prevent any image from reaching Dashboard.
                 val earlyVisual = ChartOhlcExtractor.extract(bitmap, lines)
+                analyzedFrames += 1
+                prefs().edit()
+                    .putInt("analyzed_frames", analyzedFrames)
+                    .putInt("detected_candle_candidates", earlyVisual.detectedCandles)
+                    .putString("processing_status", "OCR SELESAI • FRAME DIANALISIS")
+                    .apply()
+                android.util.Log.i("SCALP_VISUAL", "FRAME_ANALYZED index=" + analyzedFrames +
+                    " candidates=" + earlyVisual.detectedCandles + " marketContextPending=true")
                 val earlyImage = renderDiagnosticFrame(bitmap, earlyVisual)
                 val earlySaved = earlyImage != null && earlyImage.exists() && earlyImage.length() > 0L
                 prefs().edit()
@@ -205,7 +222,6 @@ class VisualScreenCaptureService : Service() {
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
                     "#${candle.sequence} x=${candle.xCenter} box=[${candle.boxLeft},${candle.boxTop},${candle.boxRight},${candle.boxBottom}] bodyY=[${candle.bodyTop},${candle.bodyBottom}] color=${if (candle.bullish) "BULLISH" else "BEARISH"} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
-                analyzedFrames += 1
                 val status = "Pembacaan visual aktif • 1 frame/detik"
                 val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; belum dipakai untuk sinyal sampai skala harga, pemisahan body/wick, identitas M1, dan batas candle tertutup lolos validasi visual."
                 prefs().edit()
