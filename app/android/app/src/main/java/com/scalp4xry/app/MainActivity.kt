@@ -398,11 +398,30 @@ private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit
     var diagnosticStatus by remember { mutableStateOf("Belum ada frame diagnostik. Jalankan Screen Capture pada chart Stockity.") }
     fun loadDiagnostic() {
         val prefs = context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE)
-        val path = prefs.getString("visual_diagnostic_image", "") ?: ""
+        val path = prefs.getString("diagnostic_saved_path", null)
+            ?: prefs.getString("visual_diagnostic_image", "") ?: ""
         val bitmap = if (path.isNotBlank()) BitmapFactory.decodeFile(path) else null
         diagnosticBitmap = bitmap?.asImageBitmap()
-        diagnosticStatus = if (bitmap != null) "Frame diagnostik terbaru • ${prefs.getInt("detected_candle_candidates", 0)} kandidat candle • ${prefs.getInt("analyzed_frames", 0)} frame dianalisis"
-            else "Belum ada gambar diagnostik. Pastikan izin Screen Capture aktif dan chart sedang tampil."
+        val received = prefs.getLong("frame_received_ms", 0L)
+        val saved = prefs.getLong("diagnostic_saved_ms", 0L)
+        val frameSize = prefs.getString("frame_size", "belum tersedia") ?: "belum tersedia"
+        val processing = prefs.getString("processing_status", "Belum ada proses") ?: "Belum ada proses"
+        val failure = prefs.getString("last_failure_reason", "") ?: ""
+        val candidates = prefs.getInt("detected_candle_candidates", 0)
+        val count = prefs.getInt("analyzed_frames", 0)
+        val savedPath = prefs.getString("diagnostic_saved_path", "") ?: ""
+        diagnosticStatus = buildString {
+            append(if (bitmap != null) "GAMBAR DIAGNOSTIK TERBACA" else "GAMBAR DIAGNOSTIK BELUM TERSEDIA")
+            append("\\nTahap: ").append(processing)
+            append("\\nFrame diterima: ").append(if (received > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(received)) else "belum ada")
+            append(" • ukuran: ").append(frameSize)
+            append("\\nFrame dianalisis: ").append(count).append(" • kandidat candle: ").append(candidates)
+            append("\\nTersimpan: ").append(if (saved > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum")
+            append("\\nLokasi: ").append(if (savedPath.isNotBlank()) savedPath else "belum ada")
+            if (failure.isNotBlank()) append("\\nPENYEBAB: ").append(failure)
+            if (path.isNotBlank() && bitmap == null) append("\\nPENYEBAB: file tercatat tetapi tidak dapat dibaca; file hilang/rusak atau akses ditolak.")
+            if (bitmap != null) append("\\nCatatan: kandidat visual belum berarti OHLC valid. Wajib dibandingkan dengan crosshair Stockity.")
+        }
     }
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
