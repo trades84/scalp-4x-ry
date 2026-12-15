@@ -166,9 +166,12 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
                     resultMsg: android.os.Message?
                 ): Boolean {
                     val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                    val popup = WebView(context).apply {
+                    val popupDialog = android.app.Dialog(context)
+                    val popupWebView = WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.loadsImagesAutomatically = true
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.setSupportMultipleWindows(true)
                         settings.allowFileAccess = false
@@ -176,22 +179,33 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         isFocusable = true
                         isFocusableInTouchMode = true
+                        isClickable = true
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onCloseWindow(window: WebView?) {
+                                popupDialog.dismiss()
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
                                 val target = request?.url ?: return true
-                                if (target.scheme != "https") return true
-                                // Keep popup navigation inside the primary in-app browser.
-                                mainWebViewRef[0]?.loadUrl(target.toString())
-                                return true
-                            }
-                            override fun onPageStarted(v: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                                if (url != null && url.startsWith("https://")) {
-                                    mainWebViewRef[0]?.loadUrl(url)
-                                }
+                                return target.scheme != "https"
                             }
                         }
                     }
-                    transport.webView = popup
+                    popupDialog.setOnDismissListener {
+                        popupWebView.stopLoading()
+                        popupWebView.destroy()
+                    }
+                    popupDialog.setContentView(popupWebView)
+                    popupDialog.show()
+                    popupDialog.window?.setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    transport.webView = popupWebView
                     resultMsg.sendToTarget()
                     return true
                 }
