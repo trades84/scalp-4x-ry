@@ -14,7 +14,8 @@ internal data class VisibleM1Ohlc(
     val open: Double,
     val high: Double,
     val low: Double,
-    val close: Double
+    val close: Double,
+    val volume: Double? = null
 ) {
     fun display(): String =
         "$symbol • M1 • O $open • H $high • L $low • C $close"
@@ -22,7 +23,7 @@ internal data class VisibleM1Ohlc(
 
 internal object VisibleOhlcParser {
     private val fieldPattern = Regex(
-        "^\\s*(symbol|pair|instrument|timeframe|interval|open_time|candle time|timestamp|open|high|low|close|is_closed|candle status|status)\\s*[:=]\\s*(.*?)\\s*$",
+        "^\\s*(symbol|pair|instrument|timeframe|interval|open_time|candle time|timestamp|open|high|low|close|volume|is_closed|candle status|status)\\s*[:=]\\s*(.*?)\\s*$",
         RegexOption.IGNORE_CASE
     )
     private val numberPattern = Regex("^[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)$")
@@ -59,6 +60,10 @@ internal object VisibleOhlcParser {
         val high = price("high")
         val low = price("low")
         val close = price("close")
+        val volume = fields["volume"]?.let { raw ->
+            require(numberPattern.matches(raw)) { "Format volume tidak valid" }
+            raw.toDouble().also { require(it.isFinite() && it >= 0.0) { "Volume tidak valid" } }
+        }
 
         val openTime = try {
             OffsetDateTime.parse(required("open_time"))
@@ -90,7 +95,7 @@ internal object VisibleOhlcParser {
         require(high >= maxOf(open, low, close)) { "Nilai High tidak konsisten dengan OHLC" }
         require(low <= minOf(open, high, close)) { "Nilai Low tidak konsisten dengan OHLC" }
 
-        VisibleM1Ohlc(symbol, openTime, open, high, low, close)
+        VisibleM1Ohlc(symbol, openTime, open, high, low, close, volume)
     }
 
     private fun canonicalKey(raw: String): String = when (raw.lowercase().replace(" ", "_")) {
@@ -101,6 +106,7 @@ internal object VisibleOhlcParser {
         "high" -> "high"
         "low" -> "low"
         "close" -> "close"
+        "volume" -> "volume"
         "is_closed" -> "is_closed"
         "candle_status", "status" -> "status"
         else -> raw.lowercase()
