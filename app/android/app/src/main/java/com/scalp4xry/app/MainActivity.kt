@@ -410,6 +410,26 @@ private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit
         PanelCard {
             SectionTitle("DIAGNOSTIK CANDLE VISUAL")
             Text(diagnosticStatus, color = Muted, fontSize = 11.sp)
+            Button(
+                onClick = {
+                    val prefs = context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE)
+                    val status = prefs.getString("capture_status", "") ?: ""
+                    if (status.contains("aktif", ignoreCase = true)) {
+                        diagnosticStatus = "Screen Capture sudah aktif. Buka tab Stockity dan tampilkan chart M1."
+                    } else {
+                        diagnosticStatus = "Meminta izin Screen Capture dari Android..."
+                        context.startActivity(Intent(context, VisualCaptureActivity::class.java))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)
+            ) {
+                Text("MULAI SCREEN CAPTURE", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "Tekan tombol ini, lalu pilih Mulai sekarang pada dialog izin Android. Pembacaan berjalan lokal selama layanan aktif.",
+                color = Muted, fontSize = 10.sp
+            )
             Button(onClick = { loadDiagnostic() }, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)) {
                 Text("MUAT FRAME DETEKSI TERBARU", fontWeight = FontWeight.Bold)
