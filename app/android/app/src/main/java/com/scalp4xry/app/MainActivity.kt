@@ -1,6 +1,7 @@
 package com.scalp4xry.app
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
 import android.app.Activity
 import android.view.MotionEvent
 import android.view.View
@@ -15,6 +16,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -390,9 +393,33 @@ private fun Header() {
 
 @Composable
 private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit) {
+    val context = LocalContext.current
+    var diagnosticBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var diagnosticStatus by remember { mutableStateOf("Belum ada frame diagnostik. Jalankan Screen Capture pada chart Stockity.") }
+    fun loadDiagnostic() {
+        val prefs = context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE)
+        val path = prefs.getString("visual_diagnostic_image", "") ?: ""
+        val bitmap = if (path.isNotBlank()) BitmapFactory.decodeFile(path) else null
+        diagnosticBitmap = bitmap?.asImageBitmap()
+        diagnosticStatus = if (bitmap != null) "Frame diagnostik terbaru • ${prefs.getInt("detected_candle_candidates", 0)} kandidat candle • ${prefs.getInt("analyzed_frames", 0)} frame dianalisis"
+            else "Belum ada gambar diagnostik. Pastikan izin Screen Capture aktif dan chart sedang tampil."
+    }
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PinnedRoadmapCard()
+        PanelCard {
+            SectionTitle("DIAGNOSTIK CANDLE VISUAL")
+            Text(diagnosticStatus, color = Muted, fontSize = 11.sp)
+            Button(onClick = { loadDiagnostic() }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)) {
+                Text("MUAT FRAME DETEKSI TERBARU", fontWeight = FontWeight.Bold)
+            }
+            diagnosticBitmap?.let { image ->
+                Image(bitmap = image, contentDescription = "Frame chart dengan bounding box dan nomor candle",
+                    modifier = Modifier.fillMaxWidth().height(360.dp))
+            }
+            Text("Kotak hijau = bullish; kotak merah = bearish; label # = nomor urut. Garis kuning menandai batas body. Gambar diagnostik tidak membuktikan OHLC atau timestamp valid.", color = Muted, fontSize = 10.sp)
+        }
         UpdateCard()
         PanelCard {
             SectionTitle("AKSES CEPAT")
