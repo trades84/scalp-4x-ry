@@ -115,7 +115,7 @@ class VisualScreenCaptureService : Service() {
             .putInt("analyzed_frames", 0)
             .putString("capture_status", if (panelVisible)
                 "Panel terbuka • pembacaan visual dijeda"
-            else "Pembacaan visual aktif • 1 frame/detik")
+            else "Izin aktif • menunggu frame pertama dari MediaProjection")
             .putString("bubble_state", "READING")
             .putString("ohlc_status", if (panelVisible)
                 "Tutup/minimalkan panel agar grafik tidak tertutup dan pembacaan visual dilanjutkan."
@@ -225,8 +225,14 @@ class VisualScreenCaptureService : Service() {
                     .putString("ohlc_status", detail)
                     .apply()
             }
-            .addOnFailureListener(analysisExecutor) {
-                prefs().edit().putString("capture_status", "OCR gagal").apply()
+            .addOnFailureListener(analysisExecutor) { error ->
+                val reason = "OCR gagal: " + error.javaClass.simpleName + ": " + error.message
+                prefs().edit()
+                    .putString("processing_status", "OCR GAGAL")
+                    .putString("last_failure_reason", reason)
+                    .putString("capture_status", "Frame diterima tetapi OCR gagal")
+                    .apply()
+                android.util.Log.e("SCALP_VISUAL", reason)
             }
             .addOnCompleteListener(analysisExecutor) { bitmap.recycle() }
     }
