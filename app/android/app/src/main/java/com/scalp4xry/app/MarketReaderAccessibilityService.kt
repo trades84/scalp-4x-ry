@@ -425,7 +425,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.findViewWithTag<TextView>("visual_candidate")?.apply {
             text = snapshotPrefix + rawCandidate +
                 " • Candle OHLC: " + visualPrefs.getInt("visual_ohlc_count", 0) + " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel +
-                "\\nTAHAP 2 • KALIBRASI SUMBU HARGA: " + axisCalibrationStatus
+                "\nTAHAP 2 • KALIBRASI SUMBU HARGA: " + axisCalibrationStatus
             setTextColor(if (axisCalibrationStatus.startsWith("LOLOS UJI INTERNAL")) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
         }
         val visualDetail = if (panelVisible) {
