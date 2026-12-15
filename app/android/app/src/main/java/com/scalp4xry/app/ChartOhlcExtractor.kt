@@ -18,7 +18,7 @@ internal object ChartOhlcExtractor {
     }
     private data class CandlePixels(val xCenter: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
     internal data class AxisLabel(val yPx: Double, val price: Double)
-    internal data class AxisCalibration(val originY: Double, val originPrice: Double, val pricePerPixel: Double) {
+    internal data class AxisCalibration(val originY: Double, val originPrice: Double, val pricePerPixel: Double, val inlierCount: Int, val totalLabels: Int, val maxResidualPx: Double, val meanResidualPx: Double, val verticalSpanPx: Double) {
         fun priceAt(yPx: Double): Double = originPrice + (yPx - originY) * pricePerPixel
     }
 
@@ -44,9 +44,13 @@ internal object ChartOhlcExtractor {
 
         val calibration = if (marks.size >= 3) calibrateAxis(marks.map { AxisLabel(it.y, it.price) }) else null
         val axisCalibrationStatus = when {
-            marks.size < 3 -> "MENUNGGU • perlu minimal 3 label harga sumbu kanan; terdeteksi ${marks.size}."
+            marks.size < 5 -> "MENUNGGU VALIDASI FRAME • perlu minimal 5 label harga; terdeteksi ${marks.size}."
             calibration == null -> "DITOLAK • label harga tidak membentuk skala linear yang konsisten."
-            else -> "LOLOS UJI INTERNAL • ${marks.size} label; fit linear dan residual memenuhi batas. Belum diverifikasi pada chart nyata."
+            calibration.inlierCount < 5 || calibration.inlierCount.toDouble() / calibration.totalLabels < 0.80 ->
+                "DITOLAK • hanya ${calibration.inlierCount}/${calibration.totalLabels} label konsisten."
+            calibration.maxResidualPx > 3.0 || calibration.meanResidualPx > 1.5 ->
+                "DITOLAK • residual melebihi batas."
+            else -> "VALIDASI FRAME LULUS • ${calibration.inlierCount}/${calibration.totalLabels} label cocok; residual maks ${calibration.maxResidualPx} px, rata-rata ${calibration.meanResidualPx} px; rentang ${calibration.verticalSpanPx} px. Akurasi harga absolut belum dibandingkan dengan crosshair."
         }
         val pixelCandles = detectCandlePixels(bitmap, roiLeft, roiRight, plotTop, plotBottom)
         if (pixelCandles.size < 8) {
@@ -267,10 +271,13 @@ internal object ChartOhlcExtractor {
         val covariance = bestInliers.sumOf { (it.yPx - meanY) * (it.price - meanPrice) }
         val slope = covariance / varianceY
         if (!slope.isFinite() || slope >= 0.0) return null
-        val calibration = AxisCalibration(meanY, meanPrice, slope)
-        val residualsPx = bestInliers.map { abs(calibration.priceAt(it.yPx) - it.price) / abs(slope) }
-        if (residualsPx.maxOrNull()!! > 3.0 || residualsPx.average() > 1.5) return null
-        return calibration
+        val provisional = AxisCalibration(meanY, meanPrice, slope, bestInliers.size, labels.size, 0.0, 0.0,
+            bestInliers.maxOf { it.yPx } - bestInliers.minOf { it.yPx })
+        val residualsPx = bestInliers.map { abs(provisional.priceAt(it.yPx) - it.price) / abs(slope) }
+        val maxResidualPx = residualsPx.maxOrNull() ?: return null
+        val meanResidualPx = residualsPx.average()
+        if (maxResidualPx > 3.0 || meanResidualPx > 1.5) return null
+        return provisional.copy(maxResidualPx = maxResidualPx, meanResidualPx = meanResidualPx)
     }
 
     private fun parsePrice(raw: String): Double? {
