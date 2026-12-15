@@ -63,7 +63,7 @@ internal object ChartOhlcExtractor {
             marks.size, pixelCandles.size, null,
             if (marks.size < 3) "Bentuk candle terdeteksi, tetapi minimal tiga label harga sumbu kanan diperlukan untuk konversi ke harga."
             else "Kalibrasi ditolak: label harga tidak membentuk skala linear yang konsisten.",
-            axisCalibrationStatus = axisCalibrationStatus
+            axisCalibrationStatus = axisCalibrationStatus, diagnosticBoxes = diagnosticBoxes
         )
 
         // A valid linear fit is not enough if it relies on extrapolating far
@@ -93,7 +93,7 @@ internal object ChartOhlcExtractor {
 
         if (candles.size < 8) {
             return Result(marks.size, candles.size, null,
-                "Validasi geometri menolak hasil: hanya ${candles.size}/${pixelCandles.size} candle konsisten dengan wick, body, dan area kalibrasi. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus)
+                "Validasi geometri menolak hasil: hanya ${candles.size}/${pixelCandles.size} candle konsisten dengan wick, body, dan area kalibrasi. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus, diagnosticBoxes = diagnosticBoxes)
         }
 
         // Reject implausible horizontal spacing: a merged candle or a large
@@ -102,7 +102,7 @@ internal object ChartOhlcExtractor {
         val medianGap = gaps.sorted().let { it[it.size / 2].toDouble() }
         if (medianGap < 2.0 || gaps.any { it < medianGap * 0.45 || it > medianGap * 2.8 }) {
             return Result(marks.size, candles.size, null,
-                "Urutan candle visual tidak beraturan; kemungkinan ada candle tergabung/terlewat. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus)
+                "Urutan candle visual tidak beraturan; kemungkinan ada candle tergabung/terlewat. OHLC ditahan.", axisCalibrationStatus = axisCalibrationStatus, diagnosticBoxes = diagnosticBoxes)
         }
 
         return Result(
