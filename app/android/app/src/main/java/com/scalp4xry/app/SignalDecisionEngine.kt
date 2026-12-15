@@ -21,7 +21,7 @@ internal class SignalDecisionEngine(
             side==StrategySignal.WAIT->"Skor BUY dan SELL sama."
             max(buyScore,sellScore)<minimumScore->"Skor di bawah ambang minimum $minimumScore."
             margin<minimumMargin->"Margin skor di bawah ambang minimum $minimumMargin."
-            aligned<minOf(minimumAlignedFactors,validFactors.size)->"Faktor valid searah $aligned; minimum ${minOf(minimumAlignedFactors,validFactors.size)}."
+            aligned<minimumAlignedFactors->"Faktor valid searah $aligned; minimum $minimumAlignedFactors."
             else->"${side.name} • prediksi candle M1 berikutnya • expiry 1 menit."
         }
         val result=if(reason.startsWith("${side.name} •")) side else StrategySignal.WAIT
