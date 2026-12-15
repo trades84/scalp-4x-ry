@@ -1,6 +1,9 @@
 package com.scalp4xry.app
 
 import android.os.Bundle
+import android.app.Activity
+import android.view.MotionEvent
+import android.view.View
 import android.content.Intent
 import android.provider.Settings
 import org.mozilla.geckoview.GeckoRuntime
@@ -11,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -47,8 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -71,35 +77,92 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ScalpApp() {
     var selected by remember { mutableIntStateOf(0) }
+    var browserNavigationVisible by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val activity = view.context as? Activity
+
+    // Stockity uses the entire display. Restore normal system bars on other tabs.
+    SideEffect {
+        activity?.window?.decorView?.systemUiVisibility =
+            if (selected == 1) {
+                (View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            } else {
+                View.SYSTEM_UI_FLAG_VISIBLE
+            }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(
         background = Canvas, surface = Panel, primary = Accent,
         secondary = Blue, onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 if (selected == 1) {
-                BrowserScreen(modifier = Modifier.weight(1f).fillMaxWidth())
-            } else {
-                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    when (selected) {
-                        0 -> DashboardScreen(onOpenBrowser = { selected = 1 }, onOpenProject = { selected = 4 })
-                        2 -> SignalsScreen()
-                        3 -> HistoryScreen()
-                        else -> ProjectRoadmapScreen(onOpenBrowser = { selected = 1 })
+                    BrowserScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onToggleNavigation = { browserNavigationVisible = !browserNavigationVisible }
+                    )
+                    if (browserNavigationVisible) {
+                        AppNavigationBar(
+                            selected = selected,
+                            onSelect = {
+                                selected = it
+                                browserNavigationVisible = false
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            when (selected) {
+                                0 -> DashboardScreen(onOpenBrowser = {
+                                    selected = 1
+                                    browserNavigationVisible = false
+                                }, onOpenProject = { selected = 4 })
+                                2 -> SignalsScreen()
+                                3 -> HistoryScreen()
+                                else -> ProjectRoadmapScreen(onOpenBrowser = {
+                                    selected = 1
+                                    browserNavigationVisible = false
+                                })
+                            }
+                        }
+                        AppNavigationBar(
+                            selected = selected,
+                            onSelect = { selected = it },
+                            modifier = Modifier
+                        )
                     }
                 }
             }
-            NavigationBar(containerColor = Panel, contentColor = Accent) {
-                listOf("Dashboard", "Browser", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index },
-                        icon = { Text(listOf("⌂", "◎", "⌁", "◷", "▤")[index], fontSize = 20.sp) },
-                        label = { Text(label) }
-                    )
-                }
-            }
-            }
+        }
+    }
+}
+
+@Composable
+private fun AppNavigationBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavigationBar(
+        modifier = modifier,
+        containerColor = Panel.copy(alpha = 0.96f),
+        contentColor = Accent
+    ) {
+        listOf("Dashboard", "Browser", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
+            NavigationBarItem(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                icon = { Text(listOf("⌂", "◎", "⌁", "◷", "▤")[index], fontSize = 20.sp) },
+                label = { Text(label) }
+            )
         }
     }
 }
@@ -111,7 +174,7 @@ private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code
  * to the Browser tab does not attempt to initialize a second engine.
  */
 @Composable
-private fun BrowserScreen(modifier: Modifier = Modifier) {
+private fun BrowserScreen(modifier: Modifier = Modifier, onToggleNavigation: () -> Unit) {
     val context = LocalContext.current
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
     var popupSession by remember { mutableStateOf<GeckoSession?>(null) }
@@ -153,6 +216,25 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
         GeckoView(context).apply {
             isFocusable = true
             isFocusableInTouchMode = true
+            var downX = 0f
+            var downY = 0f
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val tap = event.eventTime - event.downTime < 350L &&
+                            kotlin.math.abs(event.x - downX) < 18f &&
+                            kotlin.math.abs(event.y - downY) < 18f
+                        // Keep the lower trading controls (amount, expiry, BUY/SELL)
+                        // untouched. Taps in the chart/work area toggle the app bar.
+                        if (tap && event.y < view.height * 0.70f) onToggleNavigation()
+                    }
+                }
+                false // Never consume: GeckoView still receives every touch.
+            }
         }
     }
 
@@ -167,33 +249,16 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier = modifier.background(Canvas)) {
-        Row(
-            Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Stockity • GeckoView", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-                Text(
-                    runCatching { android.net.Uri.parse(pageUrl).host ?: "Stockity" }.getOrDefault("Stockity"),
-                    color = Muted, fontSize = 10.sp, maxLines = 1
-                )
+    AndroidView(
+        factory = { geckoView },
+        modifier = modifier.background(Canvas),
+        update = { view ->
+            if (view.session !== session) {
+                view.releaseSession()
+                view.setSession(session)
             }
-            TextButtonBrowser("‹", enabled = true) { session.goBack() }
-            TextButtonBrowser("↻", enabled = true) { session.reload() }
         }
-        AndroidView(
-            factory = { geckoView },
-            modifier = Modifier.fillMaxSize(),
-            update = { view ->
-                if (view.session !== session) {
-                    view.releaseSession()
-                    view.setSession(session)
-                }
-            }
-        )
-    }
+    )
 
     popupSession?.let { child ->
         Dialog(
