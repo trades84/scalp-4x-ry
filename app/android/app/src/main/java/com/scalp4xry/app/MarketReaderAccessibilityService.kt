@@ -67,8 +67,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         automaticWeights.restore(getSharedPreferences("scalp_factor_strategy", MODE_PRIVATE))
-        showBubble()
-        uiHandler.post(bubbleStatusPoll)
+        // UI panels are hosted by the app's Compose layer, never Accessibility overlays.
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
