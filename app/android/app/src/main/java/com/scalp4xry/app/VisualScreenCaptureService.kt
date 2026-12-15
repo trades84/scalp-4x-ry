@@ -253,7 +253,7 @@ class VisualScreenCaptureService : Service() {
                     .putString("visual_ohlc_candidate", candidateText)
                     .putString("visual_diagnostic_image", diagnosticFile?.absolutePath ?: "")
                     .putString("visual_ohlc_series", candleSeries)
-                    .putString("visual_candidate_details", candidateDetails)
+                    .putString("visual_candidate_details", validatedCandidateDetails)
                     .putInt("visual_ohlc_count", visual.candles.size)
                     .putLong("last_frame_ms", System.currentTimeMillis())
                     .putInt("analyzed_frames", analyzedFrames)
