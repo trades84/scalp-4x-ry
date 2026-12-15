@@ -81,6 +81,7 @@ class VisualScreenCaptureService : Service() {
             prefs().edit()
                 .putInt("received_frame_count", receivedCount)
                 .putLong("frame_received_ms", receivedAt)
+                .putInt("received_frame_count", prefs().getInt("received_frame_count", 0) + 1)
                 .putString("frame_size", "${image.width}x${image.height}")
                 .putString("processing_status", "FRAME DITERIMA IMAGE READER")
                 .putString("last_failure_reason", "")
@@ -152,9 +153,9 @@ class VisualScreenCaptureService : Service() {
             Bitmap.createScaledBitmap(fullBitmap, (fullBitmap.width * scale).toInt(),
                 (fullBitmap.height * scale).toInt(), true).also { fullBitmap.recycle() }
         } else fullBitmap
-        val top = (bitmap.height * 0.17f).toInt()
-        val bottom = (bitmap.height * 0.76f).toInt()
-        val right = (bitmap.width * 0.84f).toInt()
+        val top = (bitmap.height * 0.20f).toInt()
+        val bottom = (bitmap.height * 0.70f).toInt()
+        val right = (bitmap.width * 0.78f).toInt()
         val colorColumns = countColoredColumns(bitmap, top, bottom, right)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener(analysisExecutor) { result ->
@@ -162,10 +163,19 @@ class VisualScreenCaptureService : Service() {
                 // Always extract and persist a diagnostic image before market identity checks.
                 // Previously the early returns below could prevent any image from reaching Dashboard.
                 val earlyVisual = ChartOhlcExtractor.extract(bitmap, lines)
+                val candidateDetails = earlyVisual.diagnosticBoxes.joinToString("\\n") { box ->
+                    "#${box.sequence} ${if (box.bullish) "BULLISH" else "BEARISH"} box=[${box.left},${box.top},${box.right},${box.bottom}] body=[${box.bodyTop},${box.bodyBottom}] wickTop=${box.top} wickBottom=${box.bottom}"
+                }.ifBlank { "Belum ada kandidat candle yang lolos deteksi pixel." }
+                val frameLog = (prefs().getString("visual_frame_log", "") ?: "")
+                    .lines().filter { it.isNotBlank() }
+                    .plus("${System.currentTimeMillis()} analyzed=${analyzedFrames} candidates=${earlyVisual.detectedCandles} roi=chart-only-provisional")
+                    .takeLast(5).joinToString("\\n")
                 analyzedFrames += 1
                 prefs().edit()
                     .putInt("analyzed_frames", analyzedFrames)
                     .putInt("detected_candle_candidates", earlyVisual.detectedCandles)
+                    .putString("visual_candidate_details", candidateDetails)
+                    .putString("visual_frame_log", frameLog)
                     .putString("processing_status", "OCR SELESAI • FRAME DIANALISIS")
                     .apply()
                 android.util.Log.i("SCALP_VISUAL", "FRAME_ANALYZED index=" + analyzedFrames +
