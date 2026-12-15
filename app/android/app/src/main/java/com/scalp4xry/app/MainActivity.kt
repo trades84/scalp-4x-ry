@@ -116,13 +116,27 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
             mainWebViewRef[0] = this
             isFocusable = true
             isFocusableInTouchMode = true
+            isClickable = true
+            isLongClickable = true
+            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
             requestFocus()
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             setOnTouchListener { view, event ->
-                if (event.action == android.view.MotionEvent.ACTION_DOWN ||
-                    event.action == android.view.MotionEvent.ACTION_MOVE) {
-                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        view.requestFocusFromTouch()
+                        view.requestFocus()
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
                 }
+                // Do not consume the event: WebView must dispatch it to HTML controls.
                 false
             }
             setBackgroundColor(android.graphics.Color.rgb(11, 16, 32))
