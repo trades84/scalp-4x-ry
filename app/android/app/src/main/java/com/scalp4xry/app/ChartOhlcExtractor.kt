@@ -9,14 +9,15 @@ import kotlin.math.min
 /** Extracts candle pixels and maps them to prices only after price-axis validation. */
 internal object ChartOhlcExtractor {
     data class Candle(val xCenter: Int, val open: Double, val high: Double, val low: Double, val close: Double, val bullish: Boolean, val sequence: Int = 0, val boxLeft: Int = 0, val boxTop: Int = 0, val boxRight: Int = 0, val boxBottom: Int = 0, val bodyTop: Int = 0, val bodyBottom: Int = 0)
-    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList(), val axisCalibrationStatus: String = "MENUNGGU • menanti frame dan label harga sumbu kanan.")
+    data class CandleBox(val sequence: Int, val left: Int, val top: Int, val right: Int, val bottom: Int, val bodyTop: Int, val bodyBottom: Int, val bullish: Boolean)
+    data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList(), val axisCalibrationStatus: String = "MENUNGGU • menanti frame dan label harga sumbu kanan.", val diagnosticBoxes: List<CandleBox> = emptyList())
     private data class Mark(val y: Double, val price: Double, val left: Int)
     private data class PixelColumn(val x: Int, val ys: IntArray, val green: Int, val red: Int) {
         val direction: Int get() = if (green > red) 1 else -1
         val minY: Int get() = ys.firstOrNull() ?: 0
         val maxY: Int get() = ys.lastOrNull() ?: 0
     }
-    private data class CandlePixels(val xCenter: Int, val leftX: Int, val rightX: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
+    internal data class CandlePixels(val xCenter: Int, val leftX: Int, val rightX: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
     internal data class AxisLabel(val yPx: Double, val price: Double)
     internal data class AxisCalibration(val originY: Double, val originPrice: Double, val pricePerPixel: Double, val inlierCount: Int, val totalLabels: Int, val maxResidualPx: Double, val meanResidualPx: Double, val verticalSpanPx: Double) {
         fun priceAt(yPx: Double): Double = originPrice + (yPx - originY) * pricePerPixel
@@ -53,9 +54,10 @@ internal object ChartOhlcExtractor {
             else -> "VALIDASI FRAME LULUS • ${calibration.inlierCount}/${calibration.totalLabels} label cocok; residual maks ${calibration.maxResidualPx} px, rata-rata ${calibration.meanResidualPx} px; rentang ${calibration.verticalSpanPx} px. Akurasi harga absolut belum dibandingkan dengan crosshair."
         }
         val pixelCandles = detectCandlePixels(bitmap, roiLeft, roiRight, plotTop, plotBottom)
+        val diagnosticBoxes = pixelCandles.sortedBy { it.xCenter }.mapIndexed { index, px -> CandleBox(index + 1, px.leftX, px.highY, px.rightX, px.lowY, px.bodyTopY, px.bodyBottomY, px.bullish) }
         if (pixelCandles.size < 8) {
             return Result(marks.size, pixelCandles.size, null,
-                "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.", axisCalibrationStatus = axisCalibrationStatus)
+                "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.", axisCalibrationStatus = axisCalibrationStatus, diagnosticBoxes = diagnosticBoxes)
         }
         if (marks.size < 5 || calibration == null || calibration.inlierCount < 5 || calibration.inlierCount.toDouble() / calibration.totalLabels < 0.80 || calibration.maxResidualPx > 3.0 || calibration.meanResidualPx > 1.5) return Result(
             marks.size, pixelCandles.size, null,
@@ -107,7 +109,8 @@ internal object ChartOhlcExtractor {
             marks.size, candles.size, candles.last(),
             "Ekstraksi OHLC visual berhasil untuk ${candles.size} candle; geometri badan/sumbu dan skala harga lolos pemeriksaan internal. Identitas waktu M1 tetap harus dipastikan terpisah.",
             candles,
-            axisCalibrationStatus
+            axisCalibrationStatus,
+            diagnosticBoxes
         )
     }
 
@@ -115,7 +118,7 @@ internal object ChartOhlcExtractor {
      * Group narrow colored chart columns by direction and vertical overlap.
      * A dynamic height bound avoids rejecting tall candles on zoomed charts.
      */
-    private fun detectCandlePixels(bitmap: Bitmap, left: Int, right: Int, top: Int, bottom: Int): List<CandlePixels> {
+    internal fun detectCandlePixels(bitmap: Bitmap, left: Int, right: Int, top: Int, bottom: Int): List<CandlePixels> {
         val width = right - left + 1
         val height = bottom - top + 1
         if (width < 40 || height < 40) return emptyList()
