@@ -3,8 +3,13 @@ package com.scalp4xry.app
 import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -65,25 +73,117 @@ private fun ScalpApp() {
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
             Column(modifier = Modifier.fillMaxSize()) {
+                if (selected == 1) {
+                BrowserScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+            } else {
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     when (selected) {
                         0 -> DashboardScreen()
-                        1 -> SignalsScreen()
+                        2 -> SignalsScreen()
                         else -> HistoryScreen()
                     }
                 }
-                NavigationBar(containerColor = Panel, contentColor = Accent) {
-                    listOf("Dashboard", "Sinyal", "Riwayat").forEachIndexed { index, label ->
-                        NavigationBarItem(
-                            selected = selected == index,
-                            onClick = { selected = index },
-                            icon = { Text(listOf("⌂", "⌁", "◷")[index], fontSize = 20.sp) },
-                            label = { Text(label) }
-                        )
-                    }
+            }
+            NavigationBar(containerColor = Panel, contentColor = Accent) {
+                listOf("Dashboard", "Browser", "Sinyal", "Riwayat").forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = selected == index,
+                        onClick = { selected = index },
+                        icon = { Text(listOf("⌂", "◎", "⌁", "◷")[index], fontSize = 20.sp) },
+                        label = { Text(label) }
+                    )
                 }
             }
+            }
         }
+    }
+}
+
+private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code=8a7c5dcebfbb153fe2789f292b8dccd1#SignUp"
+
+@Composable
+private fun BrowserScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var pageTitle by remember { mutableStateOf("Stockity") }
+    var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
+    var loading by remember { mutableStateOf(true) }
+    val webView = remember {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.rgb(11, 16, 32))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
+            webChromeClient = object : WebChromeClient() {
+                override fun onReceivedTitle(view: WebView?, title: String?) {
+                    pageTitle = title?.take(60)?.ifBlank { "Stockity" } ?: "Stockity"
+                }
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    loading = newProgress < 100
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val uri = request?.url ?: return true
+                    return uri.scheme != "https"
+                }
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    if (url != null) pageUrl = url
+                    loading = true
+                }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (url != null) pageUrl = url
+                    loading = false
+                }
+            }
+            loadUrl(STOCKITY_ENTRY_URL)
+        }
+    }
+    BackHandler(enabled = webView.canGoBack()) { webView.goBack() }
+    DisposableEffect(webView) {
+        onDispose { webView.stopLoading() }
+    }
+    Column(modifier = modifier.background(Canvas)) {
+        Row(
+            Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(pageTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                Text(
+                    runCatching { android.net.Uri.parse(pageUrl).host ?: "Stockity" }.getOrDefault("Stockity"),
+                    color = Muted, fontSize = 10.sp, maxLines = 1
+                )
+            }
+            TextButtonBrowser("‹", enabled = webView.canGoBack()) { if (webView.canGoBack()) webView.goBack() }
+            TextButtonBrowser("↻", enabled = true) { webView.reload() }
+        }
+        if (loading) {
+            androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = Accent,
+                trackColor = Panel
+            )
+        }
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize(),
+            update = { }
+        )
+    }
+}
+
+@Composable
+private fun TextButtonBrowser(label: String, enabled: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled) {
+        Text(label, color = if (enabled) Accent else Muted, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
