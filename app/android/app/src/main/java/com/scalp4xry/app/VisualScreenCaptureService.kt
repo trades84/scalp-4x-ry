@@ -161,7 +161,7 @@ class VisualScreenCaptureService : Service() {
                 val candidate = visual.latest
                 val candidateText = candidate?.let {
                     "OHLC visual terbaru: O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
-                } ?: "OHLC visual belum dapat dihitung: bentuk candle/skala harga belum lolos pemeriksaan"
+                } ?: "OHLC DITAHAN • ${visual.status} Kandidat pixel: ${visual.detectedCandles}; OHLC lolos: ${visual.candles.size}."
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
                     "x=${candle.xCenter} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
