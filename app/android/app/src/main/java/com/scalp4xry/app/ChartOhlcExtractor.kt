@@ -8,7 +8,7 @@ import kotlin.math.min
 
 /** Extracts candle pixels and maps them to prices only after price-axis validation. */
 internal object ChartOhlcExtractor {
-    data class Candle(val xCenter: Int, val open: Double, val high: Double, val low: Double, val close: Double, val bullish: Boolean)
+    data class Candle(val xCenter: Int, val open: Double, val high: Double, val low: Double, val close: Double, val bullish: Boolean, val sequence: Int = 0, val boxLeft: Int = 0, val boxTop: Int = 0, val boxRight: Int = 0, val boxBottom: Int = 0, val bodyTop: Int = 0, val bodyBottom: Int = 0)
     data class Result(val axisMarks: Int, val detectedCandles: Int, val latest: Candle?, val status: String, val candles: List<Candle> = emptyList(), val axisCalibrationStatus: String = "MENUNGGU • menanti frame dan label harga sumbu kanan.")
     private data class Mark(val y: Double, val price: Double, val left: Int)
     private data class PixelColumn(val x: Int, val ys: IntArray, val green: Int, val red: Int) {
@@ -16,7 +16,7 @@ internal object ChartOhlcExtractor {
         val minY: Int get() = ys.firstOrNull() ?: 0
         val maxY: Int get() = ys.lastOrNull() ?: 0
     }
-    private data class CandlePixels(val xCenter: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
+    private data class CandlePixels(val xCenter: Int, val leftX: Int, val rightX: Int, val highY: Int, val lowY: Int, val bodyTopY: Int, val bodyBottomY: Int, val bullish: Boolean)
     internal data class AxisLabel(val yPx: Double, val price: Double)
     internal data class AxisCalibration(val originY: Double, val originPrice: Double, val pricePerPixel: Double, val inlierCount: Int, val totalLabels: Int, val maxResidualPx: Double, val meanResidualPx: Double, val verticalSpanPx: Double) {
         fun priceAt(yPx: Double): Double = originPrice + (yPx - originY) * pricePerPixel
@@ -57,7 +57,7 @@ internal object ChartOhlcExtractor {
             return Result(marks.size, pixelCandles.size, null,
                 "Hanya ${pixelCandles.size} bentuk candle terdeteksi pada area grafik; OHLC ditahan. Minimalkan panel agar grafik tidak tertutup.", axisCalibrationStatus = axisCalibrationStatus)
         }
-        if (calibration == null) return Result(
+        if (marks.size < 5 || calibration == null || calibration.inlierCount < 5 || calibration.inlierCount.toDouble() / calibration.totalLabels < 0.80 || calibration.maxResidualPx > 3.0 || calibration.meanResidualPx > 1.5) return Result(
             marks.size, pixelCandles.size, null,
             if (marks.size < 3) "Bentuk candle terdeteksi, tetapi minimal tiga label harga sumbu kanan diperlukan untuk konversi ke harga."
             else "Kalibrasi ditolak: label harga tidak membentuk skala linear yang konsisten.",
@@ -86,8 +86,8 @@ internal object ChartOhlcExtractor {
             val tolerance = max(abs(high - low) * 0.015, abs(calibration.pricePerPixel) * 2.0)
             if (high + tolerance < max(open, close) || low - tolerance > min(open, close)) return@mapNotNull null
             if (high < low) return@mapNotNull null
-            Candle(px.xCenter, open, high, low, close, px.bullish)
-        }.sortedBy { it.xCenter }
+            Candle(px.xCenter, open, high, low, close, px.bullish, boxLeft = px.leftX, boxTop = px.highY, boxRight = px.rightX, boxBottom = px.lowY, bodyTop = px.bodyTopY, bodyBottom = px.bodyBottomY)
+        }.sortedBy { it.xCenter }.mapIndexed { index, candle -> candle.copy(sequence = index + 1) }
 
         if (candles.size < 8) {
             return Result(marks.size, candles.size, null,
@@ -195,6 +195,8 @@ internal object ChartOhlcExtractor {
             if (run.sumOf { it.green } == run.sumOf { it.red }) { run.clear(); return }
             result.add(CandlePixels(
                 xCenter = left + (minX + maxX) / 2,
+                leftX = left + minX,
+                rightX = left + maxX,
                 highY = top + minY,
                 lowY = top + maxY,
                 bodyTopY = top + bestStart,
