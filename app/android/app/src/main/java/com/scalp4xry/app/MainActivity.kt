@@ -110,8 +110,21 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
     var loading by remember { mutableStateOf(true) }
     var canNavigateBack by remember { mutableStateOf(false) }
+    val mainWebViewRef = remember { arrayOfNulls<WebView>(1) }
     val webView = remember {
         WebView(context).apply {
+            mainWebViewRef[0] = this
+            isFocusable = true
+            isFocusableInTouchMode = true
+            requestFocus()
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            setOnTouchListener { view, event ->
+                if (event.action == android.view.MotionEvent.ACTION_DOWN ||
+                    event.action == android.view.MotionEvent.ACTION_MOVE) {
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                false
+            }
             setBackgroundColor(android.graphics.Color.rgb(11, 16, 32))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -147,12 +160,20 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
                                 val target = request?.url ?: return true
                                 if (target.scheme != "https") return true
-                                this@apply.loadUrl(target.toString())
+                                // Keep popup navigation inside the primary in-app browser.
+                                mainWebViewRef[0]?.loadUrl(target.toString())
                                 return true
+                            }
+                            override fun onPageStarted(v: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                if (url != null && url.startsWith("https://")) {
+                                    mainWebViewRef[0]?.loadUrl(url)
+                                }
                             }
                         }
                     }
