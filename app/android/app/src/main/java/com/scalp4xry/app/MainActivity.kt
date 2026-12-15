@@ -34,6 +34,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
@@ -171,6 +177,155 @@ private fun ScalpApp() {
                             },
                             modifier = Modifier
                         )
+                    }
+                }
+                FloatingAnalysisLauncher(
+                    visible = selected == 1,
+                    onOpenBrowser = { selected = 1; browserNavigationVisible = false }
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("floating_layout", android.content.Context.MODE_PRIVATE) }
+    val strategyPrefs = remember(context) { context.getSharedPreferences("scalp_factor_strategy", android.content.Context.MODE_PRIVATE) }
+    var expanded by remember { mutableStateOf(false) }
+    var fullImage by remember { mutableStateOf(false) }
+    var selectedFactors by remember {
+        mutableStateOf(strategyPrefs.getStringSet("selected_factors", null)?.toSet()
+            ?: setOf("Price Action", "Support & Resistance (SNR)", "Trend", "Momentum"))
+    }
+    var dragX by remember { mutableIntStateOf(prefs.getInt("compose_bubble_x", 12)) }
+    var dragY by remember { mutableIntStateOf(prefs.getInt("compose_bubble_y", 180)) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val visualPrefs = remember(context) { context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE) }
+    val factors = listOf("Price Action","Support & Resistance (SNR)","Trend","Momentum","RSI","MACD","Moving Average","Bollinger Bands","Stochastic","Volume")
+    if (!visible) return
+    if (!expanded) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.offset { IntOffset(dragX, dragY) }
+                    .size(58.dp)
+                    .background(Accent, RoundedCornerShape(50))
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = { prefs.edit().putInt("compose_bubble_x", dragX).putInt("compose_bubble_y", dragY).apply() }
+                        ) { change, amount ->
+                            change.consume()
+                            dragX = (dragX + amount.x.toInt()).coerceAtLeast(0)
+                            dragY = (dragY + amount.y.toInt()).coerceAtLeast(0)
+                        }
+                    }
+                    .clickable { expanded = true },
+                contentAlignment = Alignment.Center
+            ) { Text("4X", color = Canvas, fontWeight = FontWeight.Black, fontSize = 16.sp) }
+        }
+    } else {
+        Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            var latestImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+            var diagnosticText by remember { mutableStateOf("") }
+            fun refreshDiagnostic() {
+                val path = visualPrefs.getString("diagnostic_saved_path", "") ?: ""
+                latestImage = if (path.isNotBlank()) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+                val received = visualPrefs.getLong("frame_received_ms", 0L)
+                val saved = visualPrefs.getLong("diagnostic_saved_ms", 0L)
+                diagnosticText = buildString {
+                    append("Capture: ").append(if (saved > 0) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum ada")
+                    append("\\nFrame diterima: ").append(visualPrefs.getInt("received_frame_count", 0))
+                    append(" • dianalisis: ").append(visualPrefs.getInt("analyzed_frames", 0))
+                    append("\\nUkuran: ").append(visualPrefs.getString("frame_size", "—"))
+                    append(" • kandidat: ").append(visualPrefs.getInt("detected_candle_candidates", 0))
+                    append("\\nMarket: ").append(visualPrefs.getString("market_asset", "Belum terbaca"))
+                    append(" • TF: ").append(visualPrefs.getString("market_timeframe", "Belum terbaca"))
+                    append("\\nKalibrasi: ").append(visualPrefs.getString("axis_calibration_status", "MENUNGGU"))
+                    append("\\nValidasi OHLC: ").append(visualPrefs.getString("ohlc_status", "BELUM VALID"))
+                    append("\\nDetail candle:\\n").append(visualPrefs.getString("visual_ohlc_series", "Belum ada detail kandidat"))
+                    append("\\nStatus: ").append(visualPrefs.getString("processing_status", "Belum ada proses"))
+                    val reason = visualPrefs.getString("last_failure_reason", "") ?: ""
+                    if (reason.isNotBlank()) append("\\nPenyebab: ").append(reason)
+                }
+            }
+            LaunchedEffect(Unit) { refreshDiagnostic() }
+            Column(Modifier.fillMaxSize().background(Canvas).statusBarsPadding().padding(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("SCALP 4X RY • PANEL ANALISIS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Browser internal tetap berjalan di belakang panel", color = Muted, fontSize = 10.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = { expanded = false }) { Text("TUTUP", color = Accent) }
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PanelCard {
+                        SectionTitle("RINGKASAN MARKET & SINYAL")
+                        Text(visualPrefs.getString("market_asset", "Market belum terbaca") ?: "Market belum terbaca", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Timeframe: " + (visualPrefs.getString("market_timeframe", "—") ?: "—"), color = Muted)
+                        Text("WAIT • Data OHLC dan keputusan belum terverifikasi dari sumber tunggal.", color = Orange)
+                        Text("Skor BUY / SELL: belum tersedia • Selisih: belum tersedia", color = Muted, fontSize = 12.sp)
+                    }
+                    PanelCard {
+                        SectionTitle("FAKTOR AKTIF • ${selectedFactors.size}/10")
+                        factors.filter { it in selectedFactors }.forEach { factor ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(factor, color = Color.White, fontSize = 12.sp)
+                                Text("Bobot otomatis • skor menunggu data", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        if (selectedFactors.isEmpty()) Text("Tidak ada faktor aktif. Analisis baru harus WAIT.", color = Orange)
+                        SectionTitle("PENGATURAN FAKTOR ON/OFF")
+                        factors.forEach { factor ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(factor, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                Checkbox(checked = factor in selectedFactors, onCheckedChange = { enabled ->
+                                    val next = if (enabled) selectedFactors + factor else selectedFactors - factor
+                                    selectedFactors = next
+                                    strategyPrefs.edit().putStringSet("selected_factors", next).apply()
+                                })
+                            }
+                        }
+                        Text("Pilihan diterapkan pada pembacaan berikutnya. Data historis faktor tidak dihapus.", color = Muted, fontSize = 10.sp)
+                    }
+                    PanelCard {
+                        SectionTitle("MARKET FILTER & MARKET READER")
+                        Text("Market Filter: status belum dipublikasikan oleh reader.", color = Muted)
+                        Text(visualPrefs.getString("capture_status", "Screen Capture belum aktif") ?: "Screen Capture belum aktif", color = Muted)
+                        Text("Aset/timeframe dan candle tertutup harus tervalidasi sebelum sinyal.", color = Orange, fontSize = 11.sp)
+                    }
+                    PanelCard {
+                        SectionTitle("HASIL TANGKAPAN VISUAL TERBARU")
+                        if (latestImage != null) {
+                            Image(latestImage!!, contentDescription = "Diagnostik candle terbaru",
+                                modifier = Modifier.fillMaxWidth().height(250.dp).clickable { fullImage = true })
+                            androidx.compose.material3.TextButton(onClick = { fullImage = true }) { Text("PERBESAR GAMBAR", color = Accent) }
+                        } else Text("Belum ada gambar diagnostik yang tersimpan.", color = Orange)
+                        Text(diagnosticText, color = Muted, fontSize = 10.sp)
+                        androidx.compose.material3.TextButton(onClick = { refreshDiagnostic() }) { Text("MUAT CAPTURE TERBARU", color = Blue) }
+                    }
+                    PanelCard {
+                        SectionTitle("RIWAYAT SCAN & EVALUASI")
+                        Text("Riwayat scan terintegrasi belum tersedia pada sumber data aplikasi. Tidak ditampilkan sebagai data palsu.", color = Orange, fontSize = 11.sp)
+                        Button(onClick = { refreshDiagnostic() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)) {
+                            Text("SCAN SEKARANG • PERBARUI DIAGNOSTIK")
+                        }
+                    }
+                    PanelCard {
+                        SectionTitle("VALIDASI STRATEGI")
+                        Text("Minimum score 70 • selisih BUY/SELL 15 • minimal 3 faktor valid • candle tertutup. Formula dan keputusan tetap terkunci.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                Button(onClick = { expanded = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)) {
+                    Text("KEMBALI KE STOCKITY", fontWeight = FontWeight.Bold)
+                }
+            }
+            if (fullImage && latestImage != null) {
+                Dialog(onDismissRequest = { fullImage = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                    Box(Modifier.fillMaxSize().background(Color.Black).clickable { fullImage = false }, contentAlignment = Alignment.Center) {
+                        Image(latestImage!!, contentDescription = "Gambar diagnostik diperbesar", modifier = Modifier.fillMaxSize())
+                        Text("KEMBALI", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(20.dp).background(Panel, RoundedCornerShape(8.dp)).clickable { fullImage = false }.padding(12.dp))
                     }
                 }
             }
