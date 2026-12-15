@@ -34,7 +34,10 @@ internal class MarketReaderEngine(private val weights: AutomaticWeightEngine) {
         if(previous!=null&&openMs-previous.openTimeEpochMs!=60_000L)
             return Update(false,"Ada celah/perubahan urutan candle M1; riwayat direset dan menunggu sinkronisasi ulang.").also{reset(context)}
         if(previous!=null&&lastResult!=null) {
-            val direction=when { candle.close>candle.open->1; candle.close<candle.open->-1; else->0 }
+            // One-minute expiry is measured from the signal candle close to
+            // the next candle close, not from the next candle's own open.
+            val entryReference = previous.close
+            val direction=when { candle.close>entryReference->1; candle.close<entryReference->-1; else->0 }
             val prior=lastResult!!
             weights.recordMaturedOutcome(prior.factors.filter{it.available}.associate{it.factor to it.direction},
                 prior.factors.filter{!it.available}.map{it.factor}.toSet(),direction,true)
