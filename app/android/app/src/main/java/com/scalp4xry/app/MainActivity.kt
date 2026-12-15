@@ -120,31 +120,25 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
 
     // OAuth providers commonly open a separate window for consent and callback.
     // Keep that window inside this app and retain its session until it is closed.
-    val createNavigationDelegate: (GeckoSession) -> Unit = remember {
-        { owner ->
-            owner.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
-                override fun onLocationChange(
-                    session: GeckoSession,
-                    url: String?,
-                    perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
-                    hasUserGesture: Boolean
-                ) {
-                    if (session === popupSession) {
-                        pageUrl = url ?: pageUrl
-                    } else if (url != null) {
-                        pageUrl = url
-                    }
-                }
+    fun configureNavigation(owner: GeckoSession) {
+        owner.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                if (url != null) pageUrl = url
+            }
 
-                override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
-                    val child = GeckoSession()
-                    child.setContentDelegate(object : GeckoSession.ContentDelegate {})
-                    createNavigationDelegate(child)
-                    popupSession = child
-                    return GeckoResult.fromValue(child)
-                }
-            })
-        }
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
+                val child = GeckoSession()
+                child.setContentDelegate(object : GeckoSession.ContentDelegate {})
+                configureNavigation(child)
+                popupSession = child
+                return GeckoResult.fromValue(child)
+            }
+        })
     }
 
     val session = remember(runtime) {
@@ -162,7 +156,7 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
     }
 
     DisposableEffect(session, geckoView) {
-        createNavigationDelegate(session)
+        configureNavigation(session)
         geckoView.setSession(session)
         onDispose {
             geckoView.releaseSession()
