@@ -77,13 +77,15 @@ class VisualScreenCaptureService : Service() {
         reader!!.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
             val receivedAt = System.currentTimeMillis()
+            val receivedCount = prefs().getInt("received_frame_count", 0) + 1
             prefs().edit()
+                .putInt("received_frame_count", receivedCount)
                 .putLong("frame_received_ms", receivedAt)
                 .putString("frame_size", "${image.width}x${image.height}")
                 .putString("processing_status", "FRAME DITERIMA IMAGE READER")
                 .putString("last_failure_reason", "")
                 .apply()
-            android.util.Log.i("SCALP_VISUAL", "FRAME_RECEIVED at=" + receivedAt + " size=" + image.width + "x" + image.height)
+            android.util.Log.i("SCALP_VISUAL", "FRAME_RECEIVED count=" + receivedCount + " at=" + receivedAt + " size=" + image.width + "x" + image.height)
             if (!prefs().getBoolean("stockity_browser_visible", false)) {
                 prefs().edit()
                     .putString("processing_status", "FRAME DITERIMA • SUMBER BUKAN BROWSER STOCKITY")
@@ -118,7 +120,7 @@ class VisualScreenCaptureService : Service() {
             "SCALP-4X-RY-local", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
         )
-        analyzedFrames = 0
+        analyzedFrames = prefs().getInt("analyzed_frames", 0)
         val panelVisible = prefs().getBoolean("panel_visible", false)
         prefs().edit()
             .putInt("analyzed_frames", 0)
@@ -199,7 +201,6 @@ class VisualScreenCaptureService : Service() {
                     return@addOnSuccessListener
                 }
                 if (marketKey != previousMarketKey) {
-                    analyzedFrames = 0
                     marketPrefs.edit()
                         .putString("last_visual_market_context", marketKey)
                         .putString("visual_ohlc_candidate", "Market berubah ke $marketAsset • $marketTimeframe; kalibrasi ulang")
@@ -222,6 +223,13 @@ class VisualScreenCaptureService : Service() {
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
                     "#${candle.sequence} x=${candle.xCenter} box=[${candle.boxLeft},${candle.boxTop},${candle.boxRight},${candle.boxBottom}] bodyY=[${candle.bodyTop},${candle.bodyBottom}] color=${if (candle.bullish) "BULLISH" else "BEARISH"} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
+                val candidateDetails = visual.diagnosticBoxes.joinToString("\n") { box ->
+                    "#${box.sequence} bbox=[${box.left},${box.top},${box.right},${box.bottom}] " +
+                        "color=${if (box.bullish) "BULLISH" else "BEARISH"} " +
+                        "bodyY=[${box.bodyTop},${box.bodyBottom}] " +
+                        "wickTop=[${box.left},${box.top}..${box.right},${box.bodyTop}] " +
+                        "wickBottom=[${box.left},${box.bodyBottom}..${box.right},${box.bottom}]"
+                }
                 val status = "Pembacaan visual aktif • 1 frame/detik"
                 val detail = "${visual.status} Frame: $analyzedFrames. Kandidat visual bersifat sementara; belum dipakai untuk sinyal sampai skala harga, pemisahan body/wick, identitas M1, dan batas candle tertutup lolos validasi visual."
                 prefs().edit()
@@ -235,6 +243,7 @@ class VisualScreenCaptureService : Service() {
                     .putString("visual_ohlc_candidate", candidateText)
                     .putString("visual_diagnostic_image", diagnosticFile?.absolutePath ?: "")
                     .putString("visual_ohlc_series", candleSeries)
+                    .putString("visual_candidate_details", candidateDetails)
                     .putInt("visual_ohlc_count", visual.candles.size)
                     .putLong("last_frame_ms", System.currentTimeMillis())
                     .putInt("analyzed_frames", analyzedFrames)
