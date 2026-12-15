@@ -23,6 +23,10 @@ android {
         applicationId = "com.scalp4xry.app"
         minSdk = 26
         targetSdk = 35
+        // Package only 64-bit ARM native libraries used by current Android devices.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.1"
     }
