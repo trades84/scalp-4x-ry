@@ -210,6 +210,7 @@ private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PinnedRoadmapCard()
+        UpdateCard()
         PanelCard {
             SectionTitle("AKSES CEPAT")
             Button(
