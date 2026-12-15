@@ -163,14 +163,14 @@ class VisualScreenCaptureService : Service() {
                 // Always extract and persist a diagnostic image before market identity checks.
                 // Previously the early returns below could prevent any image from reaching Dashboard.
                 val earlyVisual = ChartOhlcExtractor.extract(bitmap, lines)
-                val candidateDetails = earlyVisual.diagnosticBoxes.joinToString("\\n") { box ->
+                analyzedFrames += 1
+                val candidateDetails = earlyVisual.diagnosticBoxes.joinToString("\n") { box ->
                     "#${box.sequence} ${if (box.bullish) "BULLISH" else "BEARISH"} box=[${box.left},${box.top},${box.right},${box.bottom}] body=[${box.bodyTop},${box.bodyBottom}] wickTop=${box.top} wickBottom=${box.bottom}"
                 }.ifBlank { "Belum ada kandidat candle yang lolos deteksi pixel." }
                 val frameLog = (prefs().getString("visual_frame_log", "") ?: "")
                     .lines().filter { it.isNotBlank() }
                     .plus("${System.currentTimeMillis()} analyzed=${analyzedFrames} candidates=${earlyVisual.detectedCandles} roi=chart-only-provisional")
-                    .takeLast(5).joinToString("\\n")
-                analyzedFrames += 1
+                    .takeLast(5).joinToString("\n")
                 prefs().edit()
                     .putInt("analyzed_frames", analyzedFrames)
                     .putInt("detected_candle_candidates", earlyVisual.detectedCandles)
