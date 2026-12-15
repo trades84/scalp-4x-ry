@@ -42,6 +42,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -506,8 +507,33 @@ private fun UpdateCard() {
     }
 }
 
+private val availableFactors = listOf(
+    "Price Action",
+    "Support & Resistance (SNR)",
+    "Trend",
+    "Momentum",
+    "RSI",
+    "MACD",
+    "Moving Average",
+    "Bollinger Bands",
+    "Stochastic",
+    "Volume"
+)
+
 @Composable
 private fun SignalsScreen() {
+    val context = LocalContext.current
+    val factorPrefs = remember(context.applicationContext) {
+        context.applicationContext.getSharedPreferences("scalp_factor_strategy", android.content.Context.MODE_PRIVATE)
+    }
+    var selectedFactors by remember {
+        mutableStateOf(
+            factorPrefs.getStringSet("selected_factors", null)
+                ?.toSet()
+                ?: availableFactors.take(4).toSet()
+        )
+    }
+
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PanelCard {
@@ -516,12 +542,91 @@ private fun SignalsScreen() {
             Spacer(Modifier.height(6.dp))
             Text("Sinyal akan ditampilkan setelah aplikasi dihubungkan ke layanan analisis dan data M1.", color = Muted, fontSize = 13.sp)
         }
+
+        PanelCard {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionTitle("PILIH FAKTOR STRATEGI")
+                Text("${selectedFactors.size}/10 dipilih", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "Pilih faktor yang ingin digunakan. Hanya faktor terpilih yang akan menjadi input strategi.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            availableFactors.forEachIndexed { index, factor ->
+                Row(
+                    Modifier.fillMaxWidth().background(
+                        if (factor in selectedFactors) Color(0xFF202B43) else Color.Transparent,
+                        RoundedCornerShape(12.dp)
+                    ).padding(horizontal = 10.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        String.format(java.util.Locale.US, "%02d", index + 1),
+                        color = if (factor in selectedFactors) Accent else Muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(28.dp)
+                    )
+                    Text(
+                        factor,
+                        color = if (factor in selectedFactors) Color.White else Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Checkbox(
+                        checked = factor in selectedFactors,
+                        onCheckedChange = { checked ->
+                            val next = if (checked) selectedFactors + factor else selectedFactors - factor
+                            selectedFactors = next
+                            factorPrefs.edit().putStringSet("selected_factors", next.toSet()).apply()
+                        }
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val defaults = availableFactors.take(4).toSet()
+                        selectedFactors = defaults
+                        factorPrefs.edit().putStringSet("selected_factors", defaults).apply()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("4 FAKTOR AWAL", fontSize = 10.sp) }
+                OutlinedButton(
+                    onClick = {
+                        selectedFactors = emptySet()
+                        factorPrefs.edit().putStringSet("selected_factors", emptySet()).apply()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("KOSONGKAN", fontSize = 10.sp) }
+            }
+            Text(
+                "Pilihan tersimpan otomatis di perangkat. Bobot otomatis dan skor belum dihitung pada tahap ini; mesin penilaian akan dibuat terpisah setelah katalog faktor disepakati.",
+                color = Orange,
+                fontSize = 11.sp
+            )
+        }
+
         PanelCard {
             SectionTitle("ATURAN KEPUTUSAN")
             StatusLine("Skor minimum", "70")
             StatusLine("Margin BUY/SELL minimum", "15")
             StatusLine("Faktor searah minimum", "3")
             StatusLine("Candle", "Harus tertutup")
+            Text(
+                "Aturan ini hanya ditampilkan sebagai konfigurasi saat ini. Pemilihan faktor di atas belum mengubah formula atau keputusan sinyal.",
+                color = Muted,
+                fontSize = 10.sp
+            )
         }
     }
 }
