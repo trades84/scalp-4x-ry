@@ -1,6 +1,5 @@
 package com.scalp4xry.app
 
-import android.view.MotionEvent
 import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
@@ -111,7 +110,6 @@ private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code
 private fun BrowserScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
-    var touchStatus by remember { mutableStateOf("Belum ada sentuhan diterima GeckoView") }
     val runtime = remember(context.applicationContext) {
         GeckoRuntime.getDefault(context.applicationContext)
     }
@@ -126,17 +124,6 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
         GeckoView(context).apply {
             isFocusable = true
             isFocusableInTouchMode = true
-            // Passive diagnostic: observe touch events without consuming them.
-            setOnTouchListener { _, event ->
-                touchStatus = when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> "DOWN diterima Android • menunggu respons halaman"
-                    MotionEvent.ACTION_UP -> "UP diterima Android • sentuhan dilepas"
-                    MotionEvent.ACTION_MOVE -> "MOVE diterima Android"
-                    MotionEvent.ACTION_CANCEL -> "CANCEL dari Android"
-                    else -> "Event sentuh Android: " + event.actionMasked
-                }
-                false
-            }
         }
     }
 
@@ -165,12 +152,6 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
             TextButtonBrowser("‹", enabled = true) { session.goBack() }
             TextButtonBrowser("↻", enabled = true) { session.reload() }
         }
-        Text(
-            "DIAGNOSTIK SENTUH: $touchStatus",
-            color = Orange,
-            fontSize = 10.sp,
-            modifier = Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 6.dp)
-        )
         AndroidView(
             factory = { geckoView },
             modifier = Modifier.fillMaxSize(),
