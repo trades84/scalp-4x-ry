@@ -101,7 +101,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                 .putString("market_timeframe", latestTimeframe)
                 .putString("market_context_key", contextKey)
                 .apply()
-            val parsed = VisibleOhlcParser.parse(latestValues)
+            val parsed = VisibleOhlcParser.parse(latestValues + listOf("symbol: $latestAsset", "timeframe: $latestTimeframe"))
             latestOhlc = parsed.getOrNull()
             val marketPrefs = getSharedPreferences("scalp_factor_strategy", MODE_PRIVATE)
             val selectedLabels = marketPrefs.getStringSet("selected_factors", null)
