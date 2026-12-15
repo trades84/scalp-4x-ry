@@ -134,7 +134,7 @@ internal class TenFactorAnalysisEngine {
                 score(f,((rsi-50)/20).coerceIn(-1.0,1.0),"RSI 14, pusat 50.")
             }
             StrategyFactor.MACD -> {
-                val macd=(27..closes.size).map{end-> val v=closes.take(end); ema(v,12)-ema(v,26)}
+                val macd=(26..closes.size).map{end-> val v=closes.take(end); ema(v,12)-ema(v,26)}
                 val hist=macd.last()-ema(macd,9)
                 score(f,(hist/max(x.close*.00015,1e-12)).coerceIn(-1.0,1.0),"MACD 12/26, signal 9, histogram.")
             }
