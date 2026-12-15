@@ -507,31 +507,16 @@ private fun UpdateCard() {
     }
 }
 
-private data class FactorEvidence(val wins: Int, val losses: Int) {
-    val samples: Int get() = wins + losses
-}
-
-// Evidence-based weighting: equal prior until validated factor outcomes exist.
 private fun calculateAutomaticWeights(
-    selected: List<String>,
-    evidence: Map<String, FactorEvidence>
+    selected: Set<String>,
+    engine: AutomaticWeightEngine
 ): Map<String, Int> {
-    if (selected.isEmpty()) return emptyMap()
-    val raw = selected.map { factor ->
-        val stats = evidence[factor]
-        val strength = if (stats == null || stats.samples == 0) 1.0
-            else (stats.wins + 2.0) / (stats.samples + 4.0)
-        factor to strength
-    }
-    val total = raw.sumOf { it.second }
-    val exact = raw.map { it.first to (it.second / total * 100.0) }
+    val factors = selected.mapNotNull { label -> StrategyFactor.entries.firstOrNull { it.label == label } }.toSet()
+    val exact = engine.weights(factors).map { it.key.label to it.value }
     val result = exact.associate { it.first to kotlin.math.floor(it.second).toInt() }.toMutableMap()
     var remainder = 100 - result.values.sum()
     exact.sortedByDescending { it.second - kotlin.math.floor(it.second) }.forEach {
-        if (remainder > 0) {
-            result[it.first] = result.getValue(it.first) + 1
-            remainder--
-        }
+        if (remainder > 0) { result[it.first] = result.getValue(it.first) + 1; remainder-- }
     }
     return result
 }
@@ -563,10 +548,11 @@ private fun SignalsScreen() {
                 ?: availableFactors.take(4).toSet()
         )
     }
-    // Per-factor outcome attribution is not connected yet; use a neutral prior.
-    val factorEvidence = remember { emptyMap<String, FactorEvidence>() }
-    val automaticWeights = remember(selectedFactors, factorEvidence) {
-        calculateAutomaticWeights(availableFactors.filter { it in selectedFactors }, factorEvidence)
+    // Read the same persistent, outcome-learned factor statistics used by the
+    // Accessibility market reader. Changing selection does not erase evidence.
+    val automaticWeightEngine = remember(factorPrefs) { AutomaticWeightEngine().apply { restore(factorPrefs) } }
+    val automaticWeights = remember(selectedFactors) {
+        calculateAutomaticWeights(selectedFactors, automaticWeightEngine)
     }
 
     Header()
@@ -678,7 +664,7 @@ private fun SignalsScreen() {
                 StatusLine("TOTAL BOBOT", "${automaticWeights.values.sum()}%", Accent)
             }
             Text(
-                "Bobot awal dibagi rata karena belum tersedia data outcome tervalidasi per faktor. Bobot berdasarkan performa akan aktif setelah data evaluasi tiap faktor tersedia.",
+                "Bobot dihitung dari performa historis yang sudah matang dan tervalidasi. Data faktor tetap tersimpan meskipun pilihan faktor diubah.",
                 color = Orange,
                 fontSize = 10.sp
             )
@@ -691,7 +677,7 @@ private fun SignalsScreen() {
             StatusLine("Faktor searah minimum", "3")
             StatusLine("Candle", "Harus tertutup")
             Text(
-                "Aturan ini hanya ditampilkan sebagai konfigurasi saat ini. Pemilihan faktor di atas belum mengubah formula atau keputusan sinyal.",
+                "Mesin sinyal menggunakan faktor aktif yang datanya valid. Jika OHLC/timeframe tidak tervalidasi, hasil dipaksa WAIT.",
                 color = Muted,
                 fontSize = 10.sp
             )
