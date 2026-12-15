@@ -33,10 +33,10 @@ internal class MarketReaderEngine(private val weights: AutomaticWeightEngine) {
         if(previous?.id==candle.id)return Update(false,"Candle sama sudah diproses.")
         if(previous!=null&&openMs-previous.openTimeEpochMs!=60_000L)
             return Update(false,"Ada celah/perubahan urutan candle M1; riwayat direset dan menunggu sinkronisasi ulang.").also{reset(context)}
-        if(previous!=null&&lastResult!=null) {
-            // One-minute expiry is measured from the signal candle close to
-            // the next candle close, not from the next candle's own open.
-            val entryReference = previous.close
+        // Mature only when the immediately following validated M1 candle closes.
+        val matured = previous != null && lastResult != null
+        if(matured) {
+            val entryReference = previous!!.close
             val direction=when { candle.close>entryReference->1; candle.close<entryReference->-1; else->0 }
             val prior=lastResult!!
             weights.recordMaturedOutcome(prior.factors.filter{it.available}.associate{it.factor to it.direction},
@@ -46,9 +46,9 @@ internal class MarketReaderEngine(private val weights: AutomaticWeightEngine) {
         }
         history+=candle
         if(history.size>240)history.removeAt(0)
-        if(history.size<35)return Update(true,"M1 tersinkron • ${history.size}/35 candle tertutup terkumpul.",maturedOutcome=previous!=null&&lastResult!=null)
+        if(history.size<35)return Update(true,"M1 tersinkron • ${history.size}/35 candle tertutup terkumpul.",maturedOutcome=matured)
         val result=analysis.evaluate(history.toList(),selected,weights.weights(selected),nowEpochMs)
         lastResult=result;lastResultOpenMs=openMs
-        return Update(true,"Pembacaan market M1 valid • analisis faktor selesai.",result,previous!=null)
+        return Update(true,"Pembacaan market M1 valid • analisis faktor selesai.",result,matured)
     }
 }
