@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -103,11 +104,17 @@ private fun ScalpApp() {
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
             Box(modifier = Modifier.fillMaxSize()) {
+                // Keep BrowserScreen composed for the lifetime of the app. Hiding it
+                // visually instead of removing it preserves the same GeckoSession,
+                // page state, chart position and active login while switching tabs.
+                BrowserScreen(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = if (selected == 1) 1f else 0f },
+                    onToggleNavigation = { browserNavigationVisible = !browserNavigationVisible }
+                )
+
                 if (selected == 1) {
-                    BrowserScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        onToggleNavigation = { browserNavigationVisible = !browserNavigationVisible }
-                    )
                     if (browserNavigationVisible) {
                         AppNavigationBar(
                             selected = selected,
@@ -136,7 +143,10 @@ private fun ScalpApp() {
                         }
                         AppNavigationBar(
                             selected = selected,
-                            onSelect = { selected = it },
+                            onSelect = {
+                                selected = it
+                                browserNavigationVisible = false
+                            },
                             modifier = Modifier
                         )
                     }
