@@ -31,6 +31,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -166,17 +175,46 @@ private fun AppNavigationBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val items = listOf(
+        Triple("Dashboard", Icons.Filled.Dashboard, 0),
+        Triple("Stockity", Icons.Filled.Language, 1),
+        Triple("Sinyal", Icons.Filled.ShowChart, 2),
+        Triple("Riwayat", Icons.Filled.History, 3),
+        Triple("Proyek", Icons.Filled.FolderOpen, 4)
+    )
+
     NavigationBar(
         modifier = modifier,
-        containerColor = Panel.copy(alpha = 0.96f),
+        containerColor = Panel.copy(alpha = 0.98f),
         contentColor = Accent
     ) {
-        listOf("Dashboard", "Stockity", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
+        items.forEach { (label, image, index) ->
+            val active = selected == index
+            val tint by animateColorAsState(
+                targetValue = if (active) Accent else Muted,
+                animationSpec = tween(durationMillis = 220),
+                label = "navigationIconTint"
+            )
             NavigationBarItem(
-                selected = selected == index,
+                selected = active,
                 onClick = { onSelect(index) },
-                icon = { Text(listOf("⌂", "◎", "⌁", "◷", "▤")[index], fontSize = 20.sp) },
-                label = { Text(label) }
+                icon = {
+                    Icon(
+                        imageVector = image,
+                        contentDescription = label,
+                        tint = tint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        label,
+                        color = if (active) Color.White else Muted,
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                },
+                alwaysShowLabel = true
             )
         }
     }
