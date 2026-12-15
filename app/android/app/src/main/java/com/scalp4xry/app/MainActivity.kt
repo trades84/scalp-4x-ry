@@ -32,6 +32,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,16 +81,17 @@ private fun ScalpApp() {
                     when (selected) {
                         0 -> DashboardScreen()
                         2 -> SignalsScreen()
-                        else -> HistoryScreen()
+                        3 -> HistoryScreen()
+                        else -> ProjectRoadmapScreen(onOpenBrowser = { selected = 1 })
                     }
                 }
             }
             NavigationBar(containerColor = Panel, contentColor = Accent) {
-                listOf("Dashboard", "Browser", "Sinyal", "Riwayat").forEachIndexed { index, label ->
+                listOf("Dashboard", "Browser", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = selected == index,
                         onClick = { selected = index },
-                        icon = { Text(listOf("⌂", "◎", "⌁", "◷")[index], fontSize = 20.sp) },
+                        icon = { Text(listOf("⌂", "◎", "⌁", "◷", "▤")[index], fontSize = 20.sp) },
                         label = { Text(label) }
                     )
                 }
@@ -208,6 +210,7 @@ private fun DashboardScreen() {
     val context = LocalContext.current
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PinnedRoadmapCard()
         UpdateCard()
         PanelCard {
             Text("KEPUTUSAN TERKINI", color = Muted, fontSize = 11.sp, letterSpacing = 1.4.sp)
@@ -265,6 +268,63 @@ private fun DashboardScreen() {
         }
         Text("Tampilan aplikasi awal • belum menerima sinyal pasar real-time", color = Muted, fontSize = 11.sp,
             modifier = Modifier.padding(bottom = 18.dp))
+    }
+}
+
+
+private val roadmapStages = listOf(
+    "Fondasi browser internal",
+    "Navigasi dan tampilan profesional",
+    "Integrasi halaman Stockity",
+    "Pengelolaan sesi browser",
+    "Optimasi tampilan chart",
+    "Integrasi screen capture",
+    "Kalibrasi visual",
+    "Ekstraksi OHLC visual",
+    "Validasi dan sinkronisasi M1",
+    "Integrasi mesin analisis SCALP 4X RY"
+)
+
+@Composable
+private fun PinnedRoadmapCard() {
+    PanelCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("ROADMAP BROWSER INTERNAL")
+            Text("0/10 LULUS", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Progres tetap terlihat di Dashboard. Tahap dihitung lulus setelah build dan pengujian terkait berhasil.", color = Muted, fontSize = 11.sp)
+        androidx.compose.material3.LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Color(0xFF29354D))
+        Text("Tahap 1–3: implementasi awal dalam kode; menunggu verifikasi.", color = Orange, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun ProjectRoadmapScreen(onOpenBrowser: () -> Unit) {
+    Header()
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PanelCard {
+            SectionTitle("ROADMAP PEMBANGUNAN BROWSER INTERNAL")
+            Text("10 tahap • gerbang kelulusan berurutan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Status lulus hanya diberikan setelah kode tersedia, Android build sukses, dan pengujian tahap terkait terverifikasi. Build sukses saja tidak membuktikan validasi OHLC.", color = Muted, fontSize = 12.sp)
+            Text("0/10 tahap dinyatakan lulus", color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Color(0xFF29354D))
+        }
+        roadmapStages.forEachIndexed { index, stage ->
+            PanelCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(String.format(java.util.Locale.US, "%02d", index + 1), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Column(Modifier.weight(1f)) {
+                        Text(stage, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (index < 3) "Implementasi awal ada di kode; menunggu build/verifikasi." else "Belum dimulai", color = if (index < 3) Orange else Muted, fontSize = 10.sp)
+                    }
+                    Text("PENDING", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Button(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)) {
+            Text("BUKA BROWSER INTERNAL", fontWeight = FontWeight.Bold)
+        }
+        Text("Formula, bobot, dan aturan keputusan mesin analisis tetap terkunci.", color = Muted, fontSize = 11.sp)
     }
 }
 
