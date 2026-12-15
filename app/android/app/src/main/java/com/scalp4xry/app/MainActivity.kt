@@ -233,7 +233,7 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                 } else {
                     Column(Modifier.widthIn(max = 230.dp).clickable { expanded = true }) {
                         Text(visualPrefs.getString("market_asset", "Market belum terbaca") ?: "Market belum terbaca", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                        Text("WAIT • BUY — / SELL —", color = Orange, fontSize = 11.sp)
+                        Text((visualPrefs.getString("signal_decision", "WAIT") ?: "WAIT") + " • BUY " + (visualPrefs.getString("buy_score", "—") ?: "—") + " / SELL " + (visualPrefs.getString("sell_score", "—") ?: "—"), color = Orange, fontSize = 11.sp)
                         Text("Countdown: — • " + (visualPrefs.getString("capture_status", "Reader menunggu") ?: "Reader menunggu"), color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
                     Text("⛶", color = Accent, modifier = Modifier.clickable { expanded = true }.padding(6.dp))
@@ -254,6 +254,8 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                     append("Capture: ").append(if (saved > 0) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(saved)) else "belum ada")
                     append("\\nFrame diterima: ").append(visualPrefs.getInt("received_frame_count", 0))
                     append(" • dianalisis: ").append(visualPrefs.getInt("analyzed_frames", 0))
+                    append(" • kandidat: ").append(visualPrefs.getInt("detected_candle_candidates", 0))
+                    append("\\nLog frame terbaru:\\n").append(visualPrefs.getString("visual_frame_log", "Belum ada log"))
                     append("\\nUkuran: ").append(visualPrefs.getString("frame_size", "—"))
                     append(" • kandidat: ").append(visualPrefs.getInt("detected_candle_candidates", 0))
                     append("\\nMarket: ").append(visualPrefs.getString("market_asset", "Belum terbaca"))
