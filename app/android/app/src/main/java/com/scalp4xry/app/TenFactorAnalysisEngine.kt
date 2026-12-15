@@ -83,16 +83,9 @@ internal class TenFactorAnalysisEngine {
         if (totalWeight<=0.0) return wait("Bobot faktor aktif belum valid.",results)
         val buy = usable.sumOf { it.buyScore*rawWeights.getValue(it.factor)/totalWeight }
         val sell = usable.sumOf { it.sellScore*rawWeights.getValue(it.factor)/totalWeight }
-        val margin = abs(buy-sell)
-        val side = if (buy>sell) StrategySignal.BUY else if (sell>buy) StrategySignal.SELL else StrategySignal.WAIT
-        val aligned = usable.count { if(side==StrategySignal.BUY) it.direction>0 else if(side==StrategySignal.SELL) it.direction<0 else false }
-        val decision = if(side!=StrategySignal.WAIT && max(buy,sell)>=70.0 && margin>=15.0 && aligned>=3) side else StrategySignal.WAIT
-        val reason = when {
-            usable.size<3 -> "Faktor valid tersedia hanya ${usable.size}; minimal 3 diperlukan."
-            decision==StrategySignal.WAIT -> "Skor, margin, atau keselarasan faktor belum memenuhi ambang."
-            else -> "${decision.name} untuk candle berikutnya; expiry 1 menit."
-        }
-        return StrategyEvaluation(last.id,buy,sell,rawWeights.mapValues { it.value/totalWeight*100.0 },results,decision,reason)
+        val normalizedWeights = rawWeights.mapValues { it.value/totalWeight*100.0 }
+        val decision = SignalDecisionEngine().decide(buy,sell,usable)
+        return StrategyEvaluation(last.id,buy,sell,normalizedWeights,results,decision.signal,decision.reason)
     }
 
     private fun score(f:StrategyFactor,d:Double,reason:String)=FactorEvaluation(f,d.coerceIn(-1.0,1.0),50.0+50.0*d.coerceIn(-1.0,1.0),50.0-50.0*d.coerceIn(-1.0,1.0),true,reason)
