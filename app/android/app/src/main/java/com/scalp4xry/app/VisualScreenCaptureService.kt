@@ -233,7 +233,7 @@ class VisualScreenCaptureService : Service() {
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
                     "#${candle.sequence} x=${candle.xCenter} box=[${candle.boxLeft},${candle.boxTop},${candle.boxRight},${candle.boxBottom}] bodyY=[${candle.bodyTop},${candle.bodyBottom}] color=${if (candle.bullish) "BULLISH" else "BEARISH"} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
-                val candidateDetails = visual.diagnosticBoxes.joinToString("\n") { box ->
+                val validatedCandidateDetails = visual.diagnosticBoxes.joinToString("\n") { box ->
                     "#${box.sequence} bbox=[${box.left},${box.top},${box.right},${box.bottom}] " +
                         "color=${if (box.bullish) "BULLISH" else "BEARISH"} " +
                         "bodyY=[${box.bodyTop},${box.bodyBottom}] " +
