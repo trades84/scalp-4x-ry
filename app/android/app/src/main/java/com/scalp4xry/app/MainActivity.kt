@@ -423,6 +423,7 @@ private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit
             if (bitmap != null) append("\\nCatatan: kandidat visual belum berarti OHLC valid. Wajib dibandingkan dengan crosshair Stockity.")
         }
     }
+    LaunchedEffect(Unit) { loadDiagnostic() }
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PinnedRoadmapCard()
