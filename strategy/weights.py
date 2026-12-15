@@ -14,7 +14,7 @@ class FactorPerformance:
     @property
     def posterior_win_rate(self): return (self.wins+2.0)/(self.samples+4.0)
 class AdaptiveWeightEngine:
-    def __init__(self,prior_strength=20.0,minimum_weight=2.0,maximum_weight=30.0):
+    def __init__(self,prior_strength=20.0,minimum_weight=2.0,maximum_weight=40.0):
         if not math.isfinite(prior_strength) or prior_strength<=0: raise ValueError("prior_strength must be positive")
         if not 0<=minimum_weight<=10 or not 10<=maximum_weight<=100 or minimum_weight>=maximum_weight: raise ValueError("invalid weight bounds")
         self.prior_strength=float(prior_strength); self.minimum_weight=float(minimum_weight); self.maximum_weight=float(maximum_weight); self._stats={}
