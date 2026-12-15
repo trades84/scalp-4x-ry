@@ -507,6 +507,35 @@ private fun UpdateCard() {
     }
 }
 
+private data class FactorEvidence(val wins: Int, val losses: Int) {
+    val samples: Int get() = wins + losses
+}
+
+// Evidence-based weighting: equal prior until validated factor outcomes exist.
+private fun calculateAutomaticWeights(
+    selected: List<String>,
+    evidence: Map<String, FactorEvidence>
+): Map<String, Int> {
+    if (selected.isEmpty()) return emptyMap()
+    val raw = selected.map { factor ->
+        val stats = evidence[factor]
+        val strength = if (stats == null || stats.samples == 0) 1.0
+            else (stats.wins + 2.0) / (stats.samples + 4.0)
+        factor to strength
+    }
+    val total = raw.sumOf { it.second }
+    val exact = raw.map { it.first to (it.second / total * 100.0) }
+    val result = exact.associate { it.first to kotlin.math.floor(it.second).toInt() }.toMutableMap()
+    var remainder = 100 - result.values.sum()
+    exact.sortedByDescending { it.second - kotlin.math.floor(it.second) }.forEach {
+        if (remainder > 0) {
+            result[it.first] = result.getValue(it.first) + 1
+            remainder--
+        }
+    }
+    return result
+}
+
 private val availableFactors = listOf(
     "Price Action",
     "Support & Resistance (SNR)",
@@ -530,8 +559,14 @@ private fun SignalsScreen() {
         mutableStateOf(
             factorPrefs.getStringSet("selected_factors", null)
                 ?.toSet()
+                ?.intersect(availableFactors.toSet())
                 ?: availableFactors.take(4).toSet()
         )
+    }
+    // Per-factor outcome attribution is not connected yet; use a neutral prior.
+    val factorEvidence = remember { emptyMap<String, FactorEvidence>() }
+    val automaticWeights = remember(selectedFactors, factorEvidence) {
+        calculateAutomaticWeights(availableFactors.filter { it in selectedFactors }, factorEvidence)
     }
 
     Header()
@@ -610,9 +645,42 @@ private fun SignalsScreen() {
                 ) { Text("KOSONGKAN", fontSize = 10.sp) }
             }
             Text(
-                "Pilihan tersimpan otomatis di perangkat. Bobot otomatis dan skor belum dihitung pada tahap ini; mesin penilaian akan dibuat terpisah setelah katalog faktor disepakati.",
-                color = Orange,
+                "Pilihan tersimpan otomatis di perangkat. Hanya faktor terpilih yang masuk ke mesin pembobotan.",
+                color = Muted,
                 fontSize = 11.sp
+            )
+        }
+
+        PanelCard {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("MESIN PEMBOBOTAN OTOMATIS")
+                Text("AUTO", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("Bobot dihitung ulang setiap kali pilihan faktor berubah. Total selalu 100%.", color = Muted, fontSize = 12.sp)
+            if (automaticWeights.isEmpty()) {
+                Text("Pilih minimal satu faktor untuk menghitung bobot.", color = Orange, fontSize = 12.sp)
+            } else {
+                automaticWeights.forEach { (factor, weight) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(factor, color = Color.White, fontSize = 12.sp)
+                            Text("$weight%", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { weight / 100f },
+                            modifier = Modifier.fillMaxWidth().height(7.dp),
+                            color = Accent,
+                            trackColor = Color(0xFF29354D)
+                        )
+                    }
+                }
+                androidx.compose.material3.HorizontalDivider(color = Color(0xFF29354D))
+                StatusLine("TOTAL BOBOT", "${automaticWeights.values.sum()}%", Accent)
+            }
+            Text(
+                "Bobot awal dibagi rata karena belum tersedia data outcome tervalidasi per faktor. Bobot berdasarkan performa akan aktif setelah data evaluasi tiap faktor tersedia.",
+                color = Orange,
+                fontSize = 10.sp
             )
         }
 
