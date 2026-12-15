@@ -76,6 +76,14 @@ class VisualScreenCaptureService : Service() {
         reader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2)
         reader!!.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+            val receivedAt = System.currentTimeMillis()
+            prefs().edit()
+                .putLong("frame_received_ms", receivedAt)
+                .putString("frame_size", "${image.width}x${image.height}")
+                .putString("processing_status", "FRAME DITERIMA IMAGE READER")
+                .putString("last_failure_reason", "")
+                .apply()
+            android.util.Log.i("SCALP_VISUAL", "FRAME_RECEIVED at=" + receivedAt + " size=" + image.width + "x" + image.height)
             if (prefs().getBoolean("panel_visible", false)) {
                 prefs().edit()
                     .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
@@ -116,7 +124,18 @@ class VisualScreenCaptureService : Service() {
     }
 
     private fun analyze(image: Image) {
-        val fullBitmap = toBitmap(image) ?: return
+        val fullBitmap = try { toBitmap(image) } catch (error: Throwable) {
+            val reason = "Konversi frame ke Bitmap gagal: " + error.javaClass.simpleName + ": " + error.message
+            prefs().edit().putString("processing_status", "GAGAL").putString("last_failure_reason", reason).apply()
+            android.util.Log.e("SCALP_VISUAL", reason)
+            return
+        }
+        if (fullBitmap == null) {
+            val reason = "ImageReader memberi frame tetapi Bitmap hasil konversi null."
+            prefs().edit().putString("processing_status", "GAGAL").putString("last_failure_reason", reason).apply()
+            return
+        }
+        prefs().edit().putString("processing_status", "BITMAP BERHASIL DIBUAT").putString("frame_bitmap_size", "${fullBitmap.width}x${fullBitmap.height}").apply()
         val scale = minOf(1f, 900f / fullBitmap.width.toFloat())
         val bitmap = if (scale < 1f) {
             Bitmap.createScaledBitmap(fullBitmap, (fullBitmap.width * scale).toInt(),
@@ -128,8 +147,22 @@ class VisualScreenCaptureService : Service() {
         val colorColumns = countColoredColumns(bitmap, top, bottom, right)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener(analysisExecutor) { result ->
-                val lines = result.textBlocks.flatMap { it.lines.map { line -> line.text } }
-                val relevant = lines.filter {
+                val lines = result.textBlocks.flatMap { it.lines }
+                // Always extract and persist a diagnostic image before market identity checks.
+                // Previously the early returns below could prevent any image from reaching Dashboard.
+                val earlyVisual = ChartOhlcExtractor.extract(bitmap, lines)
+                val earlyImage = renderDiagnosticFrame(bitmap, earlyVisual)
+                val earlySaved = earlyImage != null && earlyImage.exists() && earlyImage.length() > 0L
+                prefs().edit()
+                    .putInt("detected_candle_candidates", earlyVisual.detectedCandles)
+                    .putString("visual_diagnostic_image", earlyImage?.absolutePath ?: "")
+                    .putString("diagnostic_saved_path", earlyImage?.absolutePath ?: "")
+                    .putBoolean("diagnostic_saved_ok", earlySaved)
+                    .putLong("diagnostic_saved_ms", if (earlySaved) System.currentTimeMillis() else 0L)
+                    .putString("processing_status", if (earlySaved) "FRAME DITERIMA • DIAGNOSTIK TERSIMPAN" else "FRAME DITERIMA • GAGAL MENYIMPAN DIAGNOSTIK")
+                    .putString("last_failure_reason", if (earlySaved) "" else "Gambar diagnostik gagal dibuat atau ditulis ke penyimpanan.")
+                    .apply()
+                val relevant = lines.map { it.text }.filter {
                     it.contains("Crypto", true) ||
                     Regex("(?i)\\b(1m|m1)\\b").containsMatchIn(it) ||
                     Regex("[0-9][,.][0-9]{4,}").containsMatchIn(it)
@@ -218,7 +251,7 @@ class VisualScreenCaptureService : Service() {
             canvas.drawLine(box.left.toFloat(), box.bodyBottom.toFloat(), box.right.toFloat(), box.bodyBottom.toFloat(), body)
             canvas.drawText("#${box.sequence} ${if (bullish) "BULL" else "BEAR"}", box.left.toFloat(), (box.top - 5).coerceAtLeast(18).toFloat(), label.apply { this.color = color })
         }
-        val file = File(cacheDir, "visual-candle-diagnostic.jpg")
+        val file = File(filesDir, "visual-candle-diagnostic.jpg")
         FileOutputStream(file).use { output.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         output.recycle()
         file
