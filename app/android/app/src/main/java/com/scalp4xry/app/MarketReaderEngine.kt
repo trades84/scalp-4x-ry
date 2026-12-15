@@ -39,6 +39,7 @@ internal class MarketReaderEngine(private val weights: AutomaticWeightEngine) {
             weights.recordMaturedOutcome(prior.factors.filter{it.available}.associate{it.factor to it.direction},
                 prior.factors.filter{!it.available}.map{it.factor}.toSet(),direction,true)
             weights.persist(preferences)
+            lastResult=null
         }
         history+=candle
         if(history.size>240)history.removeAt(0)
