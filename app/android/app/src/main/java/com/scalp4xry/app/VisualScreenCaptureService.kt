@@ -163,7 +163,7 @@ class VisualScreenCaptureService : Service() {
                     "OHLC visual terbaru: O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
                 } ?: "OHLC DITAHAN • ${visual.status} Kandidat pixel: ${visual.detectedCandles}; OHLC lolos: ${visual.candles.size}."
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
-                    "x=${candle.xCenter} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
+                    "#${candle.sequence} x=${candle.xCenter} box=[${candle.boxLeft},${candle.boxTop},${candle.boxRight},${candle.boxBottom}] bodyY=[${candle.bodyTop},${candle.bodyBottom}] color=${if (candle.bullish) "BULLISH" else "BEARISH"} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
                 analyzedFrames += 1
                 val status = "Pembacaan visual aktif • 1 frame/detik"
