@@ -287,7 +287,6 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         box.addView(label("OHLC M1: menunggu data candle lengkap", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
         box.addView(label("PEMBACA VISUAL", 10f, 0xFF9AAAC3.toInt(), true))
         box.addView(label("Belum aktif • izinkan pembacaan visual dari Dashboard", 10f, Color.WHITE, false).apply { tag = "visual_status" })
-        box.addView(label("TAHAP 2 • KALIBRASI SUMBU HARGA: menunggu frame", 10f, 0xFFFFC078.toInt(), true).apply { tag = "axis_calibration" })
         box.addView(label("OHLC visual: menunggu hasil ekstraksi", 10f, 0xFFFFC078.toInt(), false).apply { tag = "visual_candidate" })
         box.addView(label("Harga pada sumbu chart bukan data OHLC. Waktu M1 dan status candle tertutup juga wajib tervalidasi sebelum sinyal.", 10f, 0xFFFFC078.toInt(), false).apply {
             tag = "status"
@@ -420,16 +419,15 @@ class MarketReaderAccessibilityService : AccessibilityService() {
         }
         val axisCalibrationStatus = visualPrefs.getString("axis_calibration_status", "MENUNGGU • belum ada hasil kalibrasi dari frame visual")
             ?: "MENUNGGU • belum ada hasil kalibrasi dari frame visual"
-        box.findViewWithTag<TextView>("axis_calibration")?.apply {
-            text = "TAHAP 2 • KALIBRASI SUMBU HARGA: $axisCalibrationStatus"
-            setTextColor(if (axisCalibrationStatus.startsWith("LOLOS UJI INTERNAL")) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
-        }
         val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "OHLC visual: menunggu hasil ekstraksi")
             ?: "OHLC visual: menunggu hasil ekstraksi"
         val snapshotPrefix = if (panelVisible) "SNAPSHOT TERAKHIR • PEMBACAAN DIJEDA: " else ""
-        box.findViewWithTag<TextView>("visual_candidate")?.text =
-            snapshotPrefix + rawCandidate +
-                " • Candle OHLC: " + visualPrefs.getInt("visual_ohlc_count", 0) + " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel
+        box.findViewWithTag<TextView>("visual_candidate")?.apply {
+            text = snapshotPrefix + rawCandidate +
+                " • Candle OHLC: " + visualPrefs.getInt("visual_ohlc_count", 0) + " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel +
+                "\\nTAHAP 2 • KALIBRASI SUMBU HARGA: " + axisCalibrationStatus
+            setTextColor(if (axisCalibrationStatus.startsWith("LOLOS UJI INTERNAL")) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
+        }
         val visualDetail = if (panelVisible) {
             "Panel sedang terbuka sehingga capture dijeda sementara. Angka di atas adalah snapshot terakhir sebelum panel dibuka. Setelah panel diminimalkan, capture dilanjutkan dan frame baru akan menggantikan snapshot ini."
         } else {
