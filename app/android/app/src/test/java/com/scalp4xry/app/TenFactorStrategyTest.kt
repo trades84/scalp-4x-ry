@@ -7,7 +7,7 @@ class TenFactorStrategyTest {
     private fun candles(count:Int=40,volume:Boolean=true):List<StrategyCandle> =
         (0 until count).map { i ->
             val base=1.10+i*0.00002
-            StrategyCandle("EURUSD",1_766_000_000_000L+i*60_000L,base-0.00003,base+0.00008,base-0.00008,base+0.00001,if(volume)1000.0+i*3 else null,true)
+            StrategyCandle("EURUSD",1_766_000_040_000L+i*60_000L,base-0.00003,base+0.00008,base-0.00008,base+0.00001,if(volume)1000.0+i*3 else null,true)
         }
 
     @Test fun catalogHasExactlyTenFactors() {
@@ -17,7 +17,7 @@ class TenFactorStrategyTest {
     @Test fun unavailableVolumeIsNotAValidFactor() {
         val result=TenFactorAnalysisEngine().evaluate(candles(volume=false),setOf(StrategyFactor.VOLUME),mapOf(StrategyFactor.VOLUME to 100.0),1_766_000_000_000L+40*60_000L)
         assertEquals(StrategySignal.WAIT,result.decision)
-        assertTrue(result.factors.isEmpty())
+        assertEquals(false,result.factors.single().available)
     }
 
     @Test fun activeFactorsOnlyAreEvaluatedAndWeightsRenormalized() {
