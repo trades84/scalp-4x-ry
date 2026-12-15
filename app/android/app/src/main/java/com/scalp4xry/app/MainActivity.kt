@@ -206,6 +206,8 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
     val density = androidx.compose.ui.platform.LocalDensity.current
     val visualPrefs = remember(context) { context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE) }
     val factors = listOf("Price Action","Support & Resistance (SNR)","Trend","Momentum","RSI","MACD","Moving Average","Bollinger Bands","Stochastic","Volume")
+    val weightEngine = remember(strategyPrefs) { AutomaticWeightEngine().apply { restore(strategyPrefs) } }
+    val activeWeights = remember(selectedFactors) { calculateAutomaticWeights(selectedFactors, weightEngine) }
     if (!visible) return
     if (!expanded) {
         Box(Modifier.fillMaxSize()) {
@@ -258,7 +260,7 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                     append(" • TF: ").append(visualPrefs.getString("market_timeframe", "Belum terbaca"))
                     append("\\nKalibrasi: ").append(visualPrefs.getString("axis_calibration_status", "MENUNGGU"))
                     append("\\nValidasi OHLC: ").append(visualPrefs.getString("ohlc_status", "BELUM VALID"))
-                    append("\\nDetail candle:\\n").append(visualPrefs.getString("visual_ohlc_series", "Belum ada detail kandidat"))
+                    append("\\nDetail kandidat:\\n").append(visualPrefs.getString("visual_candidate_details", "Belum ada detail kandidat"))
                     append("\\nStatus: ").append(visualPrefs.getString("processing_status", "Belum ada proses"))
                     val reason = visualPrefs.getString("last_failure_reason", "") ?: ""
                     if (reason.isNotBlank()) append("\\nPenyebab: ").append(reason)
@@ -286,7 +288,7 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                         factors.filter { it in selectedFactors }.forEach { factor ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(factor, color = Color.White, fontSize = 12.sp)
-                                Text("Bobot otomatis • skor menunggu data", color = Muted, fontSize = 10.sp)
+                                Text("Bobot ${activeWeights[factor] ?: 0}% • skor belum tersedia", color = Muted, fontSize = 10.sp)
                             }
                         }
                         if (selectedFactors.isEmpty()) Text("Tidak ada faktor aktif. Analisis baru harus WAIT.", color = Orange)
