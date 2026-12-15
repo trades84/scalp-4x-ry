@@ -6,6 +6,7 @@ import android.provider.Settings
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.GeckoResult
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -49,6 +50,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 private val Canvas = Color(0xFF0B1020)
 private val Panel = Color(0xFF151D31)
@@ -110,9 +113,40 @@ private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code
 private fun BrowserScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
+    var popupSession by remember { mutableStateOf<GeckoSession?>(null) }
     val runtime = remember(context.applicationContext) {
         GeckoRuntime.getDefault(context.applicationContext)
     }
+
+    // OAuth providers commonly open a separate window for consent and callback.
+    // Keep that window inside this app and retain its session until it is closed.
+    val createNavigationDelegate: (GeckoSession) -> Unit = remember {
+        { owner ->
+            owner.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
+                override fun onLocationChange(
+                    session: GeckoSession,
+                    url: String?,
+                    perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+                    hasUserGesture: Boolean
+                ) {
+                    if (session === popupSession) {
+                        pageUrl = url ?: pageUrl
+                    } else if (url != null) {
+                        pageUrl = url
+                    }
+                }
+
+                override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
+                    val child = GeckoSession()
+                    child.setContentDelegate(object : GeckoSession.ContentDelegate {})
+                    createNavigationDelegate(child)
+                    popupSession = child
+                    return GeckoResult.fromValue(child)
+                }
+            })
+        }
+    }
+
     val session = remember(runtime) {
         GeckoSession().apply {
             setContentDelegate(object : GeckoSession.ContentDelegate {})
@@ -127,12 +161,14 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    BackHandler(enabled = false) { }
     DisposableEffect(session, geckoView) {
+        createNavigationDelegate(session)
         geckoView.setSession(session)
         onDispose {
             geckoView.releaseSession()
             session.close()
+            popupSession?.close()
+            popupSession = null
         }
     }
 
@@ -162,6 +198,46 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
                 }
             }
         )
+    }
+
+    popupSession?.let { child ->
+        Dialog(
+            onDismissRequest = {
+                child.close()
+                popupSession = null
+            },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Column(Modifier.fillMaxSize().background(Canvas)) {
+                Row(
+                    Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Login aman • jendela autentikasi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    TextButtonBrowser("Tutup", enabled = true) {
+                        child.close()
+                        popupSession = null
+                    }
+                }
+                key(child) {
+                    val popupView = remember(child) {
+                        GeckoView(context).apply {
+                            isFocusable = true
+                            isFocusableInTouchMode = true
+                            setSession(child)
+                        }
+                    }
+                    DisposableEffect(child, popupView) {
+                        onDispose { popupView.releaseSession() }
+                    }
+                    AndroidView(factory = { popupView }, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
     }
 }
 
