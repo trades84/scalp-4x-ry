@@ -3,10 +3,9 @@ package com.scalp4xry.app
 import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -103,120 +102,40 @@ private fun ScalpApp() {
 
 private const val STOCKITY_ENTRY_URL = "https://stockity-mr.com/auth?invite_code=8a7c5dcebfbb153fe2789f292b8dccd1#SignUp"
 
+/**
+ * GeckoRuntime is process-scoped. Reuse GeckoView's default runtime so returning
+ * to the Browser tab does not attempt to initialize a second engine.
+ */
 @Composable
 private fun BrowserScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var pageTitle by remember { mutableStateOf("Stockity") }
     var pageUrl by remember { mutableStateOf(STOCKITY_ENTRY_URL) }
-    var loading by remember { mutableStateOf(true) }
-    var canNavigateBack by remember { mutableStateOf(false) }
-    val mainWebViewRef = remember { arrayOfNulls<WebView>(1) }
-    val webView = remember {
-        WebView(context).apply {
-            mainWebViewRef[0] = this
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
-            isLongClickable = true
-            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
-            requestFocus()
-            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-            // Let Android WebView receive touch events directly. No custom touch
-            // listener is installed so HTML inputs/buttons can handle taps normally.
-            setBackgroundColor(android.graphics.Color.rgb(11, 16, 32))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(true)
-            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.safeBrowsingEnabled = true
-            webChromeClient = object : WebChromeClient() {
-                override fun onReceivedTitle(view: WebView?, title: String?) {
-                    pageTitle = title?.take(60)?.ifBlank { "Stockity" } ?: "Stockity"
-                }
-                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    loading = newProgress < 100
-                }
-                override fun onCreateWindow(
-                    view: WebView?,
-                    isDialog: Boolean,
-                    isUserGesture: Boolean,
-                    resultMsg: android.os.Message?
-                ): Boolean {
-                    val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                    val popupDialog = android.app.Dialog(context)
-                    val popupWebView = WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.databaseEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        settings.setSupportMultipleWindows(true)
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        isFocusable = true
-                        isFocusableInTouchMode = true
-                        isClickable = true
-                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
-                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onCloseWindow(window: WebView?) {
-                                popupDialog.dismiss()
-                            }
-                        }
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
-                                val target = request?.url ?: return true
-                                return target.scheme != "https"
-                            }
-                        }
-                    }
-                    popupDialog.setOnDismissListener {
-                        popupWebView.stopLoading()
-                        popupWebView.destroy()
-                    }
-                    popupDialog.setContentView(popupWebView)
-                    popupDialog.show()
-                    popupDialog.window?.setLayout(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    transport.webView = popupWebView
-                    resultMsg.sendToTarget()
-                    return true
-                }
-            }
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val uri = request?.url ?: return true
-                    return uri.scheme != "https"
-                }
-                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    if (url != null) pageUrl = url
-                    loading = true
-                    canNavigateBack = view?.canGoBack() == true
-                }
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    if (url != null) pageUrl = url
-                    loading = false
-                    canNavigateBack = view?.canGoBack() == true
-                }
-            }
-            loadUrl(STOCKITY_ENTRY_URL)
+    val runtime = remember(context.applicationContext) {
+        GeckoRuntime.getDefault(context.applicationContext)
+    }
+    val session = remember(runtime) {
+        GeckoSession().apply {
+            setContentDelegate(object : GeckoSession.ContentDelegate {})
+            open(runtime)
+            loadUri(STOCKITY_ENTRY_URL)
         }
     }
-    BackHandler(enabled = canNavigateBack) { if (webView.canGoBack()) webView.goBack() }
-    DisposableEffect(webView) {
-        onDispose { webView.stopLoading() }
+    val geckoView = remember(context) {
+        GeckoView(context).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
     }
+
+    BackHandler(enabled = false) { }
+    DisposableEffect(session, geckoView) {
+        geckoView.setSession(session)
+        onDispose {
+            geckoView.releaseSession()
+            session.close()
+        }
+    }
+
     Column(modifier = modifier.background(Canvas)) {
         Row(
             Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -224,26 +143,24 @@ private fun BrowserScreen(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(pageTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                Text("Stockity • GeckoView", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                 Text(
                     runCatching { android.net.Uri.parse(pageUrl).host ?: "Stockity" }.getOrDefault("Stockity"),
                     color = Muted, fontSize = 10.sp, maxLines = 1
                 )
             }
-            TextButtonBrowser("‹", enabled = webView.canGoBack()) { if (webView.canGoBack()) webView.goBack() }
-            TextButtonBrowser("↻", enabled = true) { webView.reload() }
-        }
-        if (loading) {
-            androidx.compose.material3.LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = Accent,
-                trackColor = Panel
-            )
+            TextButtonBrowser("‹", enabled = true) { session.goBack() }
+            TextButtonBrowser("↻", enabled = true) { session.reload() }
         }
         AndroidView(
-            factory = { webView },
+            factory = { geckoView },
             modifier = Modifier.fillMaxSize(),
-            update = { }
+            update = { view ->
+                if (view.session !== session) {
+                    view.releaseSession()
+                    view.setSession(session)
+                }
+            }
         )
     }
 }
