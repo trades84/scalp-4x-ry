@@ -164,7 +164,7 @@ class VisualScreenCaptureService : Service() {
                 // Previously the early returns below could prevent any image from reaching Dashboard.
                 val earlyVisual = ChartOhlcExtractor.extract(bitmap, lines)
                 analyzedFrames += 1
-                val candidateDetails = earlyVisual.diagnosticBoxes.joinToString("\n") { box ->
+                val earlyCandidateDetails = earlyVisual.diagnosticBoxes.joinToString("\n") { box ->
                     "#${box.sequence} ${if (box.bullish) "BULLISH" else "BEARISH"} box=[${box.left},${box.top},${box.right},${box.bottom}] body=[${box.bodyTop},${box.bodyBottom}] wickTop=${box.top} wickBottom=${box.bottom}"
                 }.ifBlank { "Belum ada kandidat candle yang lolos deteksi pixel." }
                 val frameLog = (prefs().getString("visual_frame_log", "") ?: "")
@@ -174,7 +174,7 @@ class VisualScreenCaptureService : Service() {
                 prefs().edit()
                     .putInt("analyzed_frames", analyzedFrames)
                     .putInt("detected_candle_candidates", earlyVisual.detectedCandles)
-                    .putString("visual_candidate_details", candidateDetails)
+                    .putString("visual_candidate_details", earlyCandidateDetails)
                     .putString("visual_frame_log", frameLog)
                     .putString("processing_status", "OCR SELESAI • FRAME DIANALISIS")
                     .apply()
@@ -233,7 +233,7 @@ class VisualScreenCaptureService : Service() {
                 val candleSeries = visual.candles.takeLast(12).joinToString("\n") { candle ->
                     "#${candle.sequence} x=${candle.xCenter} box=[${candle.boxLeft},${candle.boxTop},${candle.boxRight},${candle.boxBottom}] bodyY=[${candle.bodyTop},${candle.bodyBottom}] color=${if (candle.bullish) "BULLISH" else "BEARISH"} O=${candle.open} H=${candle.high} L=${candle.low} C=${candle.close}"
                 }
-                val validatedCandidateDetails = visual.diagnosticBoxes.joinToString("\n") { box ->
+                val finalCandidateDetails = visual.diagnosticBoxes.joinToString("\n") { box ->
                     "#${box.sequence} bbox=[${box.left},${box.top},${box.right},${box.bottom}] " +
                         "color=${if (box.bullish) "BULLISH" else "BEARISH"} " +
                         "bodyY=[${box.bodyTop},${box.bodyBottom}] " +
@@ -253,7 +253,7 @@ class VisualScreenCaptureService : Service() {
                     .putString("visual_ohlc_candidate", candidateText)
                     .putString("visual_diagnostic_image", diagnosticFile?.absolutePath ?: "")
                     .putString("visual_ohlc_series", candleSeries)
-                    .putString("visual_candidate_details", validatedCandidateDetails)
+                    .putString("visual_candidate_details", finalCandidateDetails)
                     .putInt("visual_ohlc_count", visual.candles.size)
                     .putLong("last_frame_ms", System.currentTimeMillis())
                     .putInt("analyzed_frames", analyzedFrames)
