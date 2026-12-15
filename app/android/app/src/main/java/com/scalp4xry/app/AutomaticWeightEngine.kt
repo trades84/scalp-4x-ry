@@ -47,10 +47,13 @@ internal class AutomaticWeightEngine(
         if(marketDirection==0) return
         factorDirections.forEach{(f,d)->
             require(d.isFinite()&&d in -1.0..1.0)
-            if(d==0.0) return@forEach
             val s=stats[f]?:Stats()
-            val won=d*marketDirection>0
-            stats[f]=s.copy(wins=s.wins+if(won)1 else 0,losses=s.losses+if(won)0 else 1,observations=s.observations+1)
+            if(d==0.0) {
+                stats[f]=s.copy(observations=s.observations+1)
+            } else {
+                val won=d*marketDirection>0
+                stats[f]=s.copy(wins=s.wins+if(won)1 else 0,losses=s.losses+if(won)0 else 1,observations=s.observations+1)
+            }
         }
     }
 
