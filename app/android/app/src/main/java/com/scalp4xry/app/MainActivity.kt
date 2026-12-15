@@ -281,54 +281,86 @@ private fun FloatingAnalysisLauncher(visible: Boolean, onOpenBrowser: () -> Unit
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PanelCard {
-                        SectionTitle("RINGKASAN MARKET & SINYAL")
-                        Text(visualPrefs.getString("market_asset", "Market belum terbaca") ?: "Market belum terbaca", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Timeframe: " + (visualPrefs.getString("market_timeframe", "—") ?: "—"), color = Muted)
-                        Text("WAIT • Data OHLC dan keputusan belum terverifikasi dari sumber tunggal.", color = Orange)
-                        Text("Skor BUY / SELL: belum tersedia • Selisih: belum tersedia", color = Muted, fontSize = 12.sp)
+                        SectionTitle("MARKET")
+                        Text(visualPrefs.getString("market_asset", "Nama aset belum terbaca") ?: "Nama aset belum terbaca",
+                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Timeframe: " + (visualPrefs.getString("market_timeframe", "Timeframe belum terbaca") ?: "Timeframe belum terbaca"), color = Muted)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Metric("SIGNAL", visualPrefs.getString("signal_decision", "WAIT") ?: "WAIT", Orange, Modifier.weight(1f))
+                            Metric("SCORE", visualPrefs.getString("total_score", "—") ?: "—", Color.White, Modifier.weight(1f))
+                            Metric("BELI / EXP", visualPrefs.getString("buy_expiry", "— / —") ?: "— / —", Color.White, Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Metric("BUY", visualPrefs.getString("buy_score", "—") ?: "—", Accent, Modifier.weight(1f))
+                            Metric("SELISIH", visualPrefs.getString("score_difference", "—") ?: "—", Color.White, Modifier.weight(1f))
+                            Metric("SELL", visualPrefs.getString("sell_score", "—") ?: "—", Color(0xFFFF8585), Modifier.weight(1f))
+                        }
+                        Text("Data skor hanya ditampilkan jika tersedia dari sumber reader.", color = Muted, fontSize = 10.sp)
                     }
                     PanelCard {
                         SectionTitle("FAKTOR AKTIF • ${selectedFactors.size}/10")
-                        factors.filter { it in selectedFactors }.forEach { factor ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(factor, color = Color.White, fontSize = 12.sp)
-                                Text("Bobot ${activeWeights[factor] ?: 0}% • skor belum tersedia", color = Muted, fontSize = 10.sp)
+                        factors.filter { it in selectedFactors }.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { factor ->
+                                    Column(Modifier.weight(1f).background(Color(0xFF202B43), RoundedCornerShape(12.dp)).padding(10.dp)) {
+                                        Text(factor, color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("Bobot ${activeWeights[factor] ?: 0}%  •  Skor —", color = Muted, fontSize = 10.sp)
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                         if (selectedFactors.isEmpty()) Text("Tidak ada faktor aktif. Analisis baru harus WAIT.", color = Orange)
                         SectionTitle("PENGATURAN FAKTOR ON/OFF")
-                        factors.forEach { factor ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(factor, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                Checkbox(checked = factor in selectedFactors, onCheckedChange = { enabled ->
-                                    val next = if (enabled) selectedFactors + factor else selectedFactors - factor
-                                    selectedFactors = next
-                                    strategyPrefs.edit().putStringSet("selected_factors", next).apply()
-                                })
+                        factors.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { factor ->
+                                    Row(
+                                        Modifier.weight(1f).background(Color(0xFF202B43), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(factor, color = Color.White, modifier = Modifier.weight(1f), fontSize = 11.sp, maxLines = 2)
+                                        Checkbox(checked = factor in selectedFactors, onCheckedChange = { enabled ->
+                                            val next = if (enabled) selectedFactors + factor else selectedFactors - factor
+                                            selectedFactors = next
+                                            strategyPrefs.edit().putStringSet("selected_factors", next).apply()
+                                        })
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                         Text("Pilihan diterapkan pada pembacaan berikutnya. Data historis faktor tidak dihapus.", color = Muted, fontSize = 10.sp)
                     }
                     PanelCard {
-                        SectionTitle("MARKET FILTER & MARKET READER")
-                        Text("Market Filter: status belum dipublikasikan oleh reader.", color = Muted)
-                        Text(visualPrefs.getString("capture_status", "Screen Capture belum aktif") ?: "Screen Capture belum aktif", color = Muted)
-                        Text("Aset/timeframe dan candle tertutup harus tervalidasi sebelum sinyal.", color = Orange, fontSize = 11.sp)
+                        SectionTitle("MARKET FILTER")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f).background(Color(0xFF202B43), RoundedCornerShape(12.dp)).padding(11.dp)) {
+                                Text("STATUS", color = Accent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Text(visualPrefs.getString("market_filter_status", "Menunggu pembacaan") ?: "Menunggu pembacaan", color = Color.White, fontSize = 12.sp)
+                            }
+                            Column(Modifier.weight(1f).background(Color(0xFF202B43), RoundedCornerShape(12.dp)).padding(11.dp)) {
+                                Text("CANDLE / READER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Text(visualPrefs.getString("capture_status", "Screen Capture belum aktif") ?: "Screen Capture belum aktif", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                        Text("Aset, timeframe, dan candle tertutup wajib tervalidasi sebelum sinyal.", color = Orange, fontSize = 11.sp)
                     }
                     PanelCard {
-                        SectionTitle("HASIL TANGKAPAN VISUAL TERBARU")
+                        SectionTitle("HASIL TANGKAPAN")
                         if (latestImage != null) {
                             Image(latestImage!!, contentDescription = "Diagnostik candle terbaru",
                                 modifier = Modifier.fillMaxWidth().height(250.dp).clickable { fullImage = true })
                             androidx.compose.material3.TextButton(onClick = { fullImage = true }) { Text("PERBESAR GAMBAR", color = Accent) }
-                        } else Text("Belum ada gambar diagnostik yang tersimpan.", color = Orange)
+                        } else Text("Belum ada tangkapan diagnostik.", color = Muted)
                         Text(diagnosticText, color = Muted, fontSize = 10.sp)
                         androidx.compose.material3.TextButton(onClick = { refreshDiagnostic() }) { Text("MUAT CAPTURE TERBARU", color = Blue) }
                     }
                     PanelCard {
-                        SectionTitle("RIWAYAT SCAN & EVALUASI")
-                        Text("Riwayat scan terintegrasi belum tersedia pada sumber data aplikasi. Tidak ditampilkan sebagai data palsu.", color = Orange, fontSize = 11.sp)
-                        Button(onClick = { refreshDiagnostic() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)) {
+                        SectionTitle("RIWAYAT & EVALUASI")
+                        Text("Riwayat scan ditampilkan setelah tersedia dari sumber data aplikasi.", color = Muted, fontSize = 11.sp)
+                        Button(onClick = { refreshDiagnostic() }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)) {
                             Text("SCAN SEKARANG • PERBARUI DIAGNOSTIK")
                         }
                     }
