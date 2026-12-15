@@ -96,6 +96,11 @@ private fun ScalpApp() {
     var browserNavigationVisible by remember { mutableStateOf(false) }
     val view = LocalView.current
     val activity = view.context as? Activity
+    // Screen-capture guard: only analyze frames while the internal Stockity browser tab is visible.
+    SideEffect {
+        view.context.getSharedPreferences("visual_reader", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("stockity_browser_visible", selected == 1).apply()
+    }
 
     // Stockity uses the entire display. Restore normal system bars on other tabs.
     SideEffect {
