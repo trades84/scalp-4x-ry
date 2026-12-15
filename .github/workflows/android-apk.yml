@@ -38,6 +38,10 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/scalp4xry-release.jks"
           test -s "$RUNNER_TEMP/scalp4xry-release.jks"
 
+      - name: Run Android unit tests
+        working-directory: app/android
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build signed release APK
         working-directory: app/android
         env:
