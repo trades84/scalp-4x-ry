@@ -165,52 +165,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun attachDrag(view: View, params: WindowManager.LayoutParams) {
-        var startX = 0
-        var startY = 0
-        var downX = 0f
-        var downY = 0f
-        var moved = false
-        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop.coerceAtLeast(dp(4))
-        view.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x
-                    startY = params.y
-                    downX = event.rawX
-                    downY = event.rawY
-                    moved = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dxFloat = event.rawX - downX
-                    val dyFloat = event.rawY - downY
-                    if (!moved && (abs(dxFloat) > touchSlop || abs(dyFloat) > touchSlop)) moved = true
-                    if (moved) {
-                        val metrics = resources.displayMetrics
-                        val maxX = (metrics.widthPixels - v.width).coerceAtLeast(0)
-                        val maxY = (metrics.heightPixels - v.height).coerceAtLeast(0)
-                        val horizontalDelta = dxFloat.toInt()
-                        params.x = if ((params.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT ||
-                            (params.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.START) {
-                            (startX + horizontalDelta).coerceIn(0, maxX)
-                        } else {
-                            (startX - horizontalDelta).coerceIn(0, maxX)
-                        }
-                        params.y = (startY + dyFloat.toInt()).coerceIn(0, maxY)
-                        runCatching { windowManager.updateViewLayout(v, params) }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) v.performClick()
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    true
-                }
-                else -> true
-            }
-        }
+        // Accessibility service does not own touchable UI.
     }
 
     private fun showPanel() {
@@ -218,70 +173,11 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun attachPanelDrag(handle: View) {
-        var downRawX = 0f
-        var downRawY = 0f
-        var initialX = 0
-        var initialY = 0
-        var dragging = false
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        handle.setOnTouchListener { view, event ->
-            val params = panelParams
-            if (params == null || fullScreen) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downRawX = event.rawX; downRawY = event.rawY
-                    initialX = params.x; initialY = params.y; dragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downRawX
-                    val dy = event.rawY - downRawY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
-                    if (dragging) {
-                        val panelView = panel ?: return@setOnTouchListener true
-                        val metrics = resources.displayMetrics
-                        val measuredWidth = panelView.width.takeIf { it > 0 } ?: params.width
-                        val measuredHeight = panelView.height.takeIf { it > 0 } ?: dp(260)
-                        val maxX = (metrics.widthPixels - measuredWidth).coerceAtLeast(0)
-                        val maxY = (metrics.heightPixels - measuredHeight).coerceAtLeast(0)
-                        // TOP|START gravity: drag deltas map directly to screen coordinates.
-                        params.x = (initialX + dx.toInt()).coerceIn(0, maxX)
-                        params.y = (initialY + dy.toInt()).coerceIn(0, maxY)
-                        runCatching { windowManager.updateViewLayout(panelView, params) }
-                        savePanelPosition(params.x, params.y)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> { if (!dragging) view.performClick(); true }
-                MotionEvent.ACTION_CANCEL -> { dragging = false; true }
-                else -> true
-            }
-        }
+        // Accessibility service does not own touchable UI.
     }
 
     private fun togglePanelSize() {
-        val box = panel ?: return
-        val params = panelParams ?: return
-        fullScreen = !fullScreen
-        if (fullScreen) {
-            params.width = WindowManager.LayoutParams.MATCH_PARENT
-            params.height = WindowManager.LayoutParams.MATCH_PARENT
-            params.gravity = Gravity.TOP or Gravity.START
-            params.x = 0
-            params.y = 0
-            box.background = rounded(0xFF0B1020.toInt(), 0f)
-            box.setPadding(dp(20), dp(20), dp(20), dp(20))
-        } else {
-            params.width = dp(300)
-            params.height = WindowManager.LayoutParams.WRAP_CONTENT
-            params.gravity = Gravity.TOP or Gravity.START
-            params.x = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
-            params.y = dp(290)
-            box.background = rounded(0xF0182033.toInt(), 18f)
-            box.setPadding(dp(16), dp(14), dp(16), dp(14))
-        }
-        box.findViewWithTag<TextView>("panel_size")?.text = if (fullScreen) "↙" else "⛶"
-        windowManager.updateViewLayout(box, params)
+        // Full-screen panel is controlled by the app's Compose layer.
     }
 
     private fun refreshPanel() {
@@ -321,7 +217,6 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         uiHandler.removeCallbacks(bubbleStatusPoll)
         hidePanel()
-        bubble?.let { runCatching { windowManager.removeView(it) } }
         bubble = null
         super.onDestroy()
     }
