@@ -40,7 +40,8 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     private var ohlcStatus = "OHLC M1 belum tervalidasi."
     private val automaticWeights = AutomaticWeightEngine()
     private val marketReader = MarketReaderEngine(automaticWeights)
-    private var latestDecisionText = "WAIT • menunggu 35 candle M1 tertutup dan data market tervalidasi."
+    private var latestDecisionText = "WAIT • menunggu candle M1 tertutup dan data market tervalidasi."
+    private var lastReaderContextKey: String? = null
     private val targetPackage = "com.stockity.trading"
     private val uiHandler = Handler(Looper.getMainLooper())
     private val bubbleStatusPoll = object : Runnable {
@@ -83,16 +84,22 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                     Regex("(?i)^[A-Z]{6}$").matches(it.trim())
             }?.trim() ?: "Nama aset belum terbaca"
             latestTimeframe = latestValues.firstOrNull {
-                it.trim().matches(Regex("(?i)(1m|m1)"))
+                it.trim().matches(Regex("(?i)(1m|m1|5m|m5|15m|m15|30m|m30|1h|h1)"))
             }?.trim()?.uppercase() ?: "Timeframe belum terbaca"
 
             // Keep the panel focused on chart context. Account balance, deposit,
             // expiry, notifications and order controls are intentionally omitted.
             latestText = "Aset: $latestAsset • Timeframe: $latestTimeframe"
+            val contextKey = "$latestAsset|$latestTimeframe"
+            if (lastReaderContextKey != contextKey) {
+                marketReader.reset(contextKey)
+                lastReaderContextKey = contextKey
+                latestDecisionText = "WAIT • konteks market/timeframe berubah; sinkronisasi M1 dimulai ulang."
+            }
             getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
                 .putString("market_asset", latestAsset)
                 .putString("market_timeframe", latestTimeframe)
-                .putString("market_context_key", "$latestAsset|$latestTimeframe")
+                .putString("market_context_key", contextKey)
                 .apply()
             val parsed = VisibleOhlcParser.parse(latestValues)
             latestOhlc = parsed.getOrNull()
