@@ -25,7 +25,6 @@ import kotlin.math.abs
  * captures screenshots, or transmits screen content.
  */
 class MarketReaderAccessibilityService : AccessibilityService() {
-    private lateinit var windowManager: WindowManager
     private var bubble: TextView? = null
     private var panel: LinearLayout? = null
     private var expanded = false
@@ -65,7 +64,6 @@ class MarketReaderAccessibilityService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             notificationTimeout = 250
         }
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         automaticWeights.restore(getSharedPreferences("scalp_factor_strategy", MODE_PRIVATE))
         // UI panels are hosted by the app's Compose layer, never Accessibility overlays.
     }
@@ -163,38 +161,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun showBubble() {
-        if (bubble != null) return
-        val view = TextView(this).apply {
-            text = "4X"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = rounded(0xFF147D68.toInt(), 100f)
-            elevation = dp(8).toFloat()
-            contentDescription = "Buka panel SCALP 4X RY"
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                // Tap the floating bubble to open or minimize the panel.
-                if (expanded) hidePanel() else showPanel()
-            }
-        }
-        val size = dp(58)
-        val params = WindowManager.LayoutParams(
-            size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            // Default placement matches the reference screenshot: upper-left,
-            // just below the status bar. The bubble remains freely draggable.
-            gravity = Gravity.TOP or Gravity.START
-            x = dp(12)
-            y = dp(48)
-        }
-        attachDrag(view, params)
-        windowManager.addView(view, params)
-        bubble = view
+        // Floating UI is hosted by MainActivity Compose; Accessibility never creates windows.
     }
 
     private fun attachDrag(view: View, params: WindowManager.LayoutParams) {
@@ -247,105 +214,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun showPanel() {
-        if (panel != null) {
-            expanded = true
-            panel?.visibility = View.VISIBLE
-            getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
-                .putBoolean("panel_visible", true)
-                .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
-                .apply()
-            refreshPanel()
-            return
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = rounded(0xF0182033.toInt(), 18f)
-            elevation = dp(12).toFloat()
-        }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val panelTitle = label("SCALP 4X RY     ⠿", 16f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = dp(56)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Pegangan geser panel SCALP 4X RY"
-        }
-        header.addView(panelTitle, LinearLayout.LayoutParams(0, dp(56), 1f))
-        // Attach the drag listener to the wide title handle itself, not its
-        // parent row; child buttons must remain independently tappable.
-        attachPanelDrag(panelTitle)
-        header.addView(label(if (fullScreen) "↙" else "⛶", 20f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            minWidth = dp(48)
-            minHeight = dp(52)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Ubah ukuran panel"
-            tag = "panel_size"
-            setOnClickListener { togglePanelSize() }
-        }, LinearLayout.LayoutParams(dp(48), dp(52)))
-        header.addView(label("−", 24f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            minWidth = dp(64)
-            minHeight = dp(52)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Minimalkan panel ke gelembung"
-            setOnClickListener { hidePanel() }
-        }, LinearLayout.LayoutParams(dp(64), dp(52)))
-        box.addView(header)
-        box.addView(label("PEMBACA MARKET • READ ONLY", 10f, 0xFF9AAAC3.toInt(), true))
-        box.addView(label("BUY  —     SELL  —     WAIT", 15f, 0xFFFFC078.toInt(), true).apply {
-            tag = "decision"
-            setPadding(0, dp(10), 0, dp(8))
-        })
-        box.addView(label("KONTEKS CHART", 10f, 0xFF9AAAC3.toInt(), true))
-        box.addView(label(latestText, 12f, Color.WHITE, true).apply { tag = "market_text" })
-        box.addView(label("OHLC M1: menunggu data candle lengkap", 11f, 0xFFFFC078.toInt(), true).apply { tag = "ohlc" })
-        box.addView(label("PEMBACA VISUAL", 10f, 0xFF9AAAC3.toInt(), true))
-        box.addView(label("Belum aktif • izinkan pembacaan visual dari Dashboard", 10f, Color.WHITE, false).apply { tag = "visual_status" })
-        box.addView(label("OHLC visual: menunggu hasil ekstraksi", 10f, 0xFFFFC078.toInt(), false).apply { tag = "visual_candidate" })
-        box.addView(label("Harga pada sumbu chart bukan data OHLC. Waktu M1 dan status candle tertutup juga wajib tervalidasi sebelum sinyal.", 10f, 0xFFFFC078.toInt(), false).apply {
-            tag = "status"
-            setPadding(0, dp(10), 0, 0)
-        })
-        val positionPrefs = getSharedPreferences("floating_layout", MODE_PRIVATE)
-        val defaultX = (resources.displayMetrics.widthPixels - dp(312)).coerceAtLeast(dp(8))
-        val params = WindowManager.LayoutParams(
-            dp(300), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            // Restore the user's last panel position after minimize, service restart,
-            // and APK update. Clamp to the current display bounds.
-            x = positionPrefs.getInt("panel_x", defaultX).coerceIn(0, defaultX)
-            y = positionPrefs.getInt("panel_y", dp(290)).coerceIn(0,
-                (resources.displayMetrics.heightPixels - dp(180)).coerceAtLeast(0))
-        }
-        panelParams = params
-        windowManager.addView(box, params)
-        panel = box
-        expanded = true
-        fullScreen = false
-        getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
-            .putBoolean("panel_visible", true)
-            .putString("capture_status", "Panel terbuka • pembacaan visual dijeda")
-            .apply()
-        refreshPanel()
-        // MediaProjection includes accessibility overlays in its captured frame.
-        // Keep the panel available briefly for inspection, then minimize it so
-        // the chart is unobstructed and visual sampling can resume automatically.
-        uiHandler.postDelayed({
-            val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
-            val captureActive = visualPrefs.getString("bubble_state", "IDLE") == "READING"
-            if (captureActive && expanded && panel === box) hidePanel()
-        }, 4_000L)
+        // No-op by design: panel ownership belongs to the in-app Compose layer.
     }
 
     private fun attachPanelDrag(handle: View) {
@@ -416,50 +285,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshPanel() {
-        val box = panel ?: return
-        box.findViewWithTag<TextView>("market_text")?.text = latestText
-        box.findViewWithTag<TextView>("decision")?.text = latestDecisionText
-        box.findViewWithTag<TextView>("ohlc")?.apply {
-            text = latestOhlc?.display() ?: "OHLC: belum tervalidasi"
-            setTextColor(if (latestOhlc != null) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
-        }
-        val visualPrefs = getSharedPreferences("visual_reader", MODE_PRIVATE)
-        val panelVisible = visualPrefs.getBoolean("panel_visible", false)
-        box.findViewWithTag<TextView>("visual_status")?.text = when {
-            panelVisible -> "Panel terbuka • capture dijeda sementara"
-            visualPrefs.getString("bubble_state", "IDLE") == "READING" ->
-                "Pembacaan visual aktif • chart tidak tertutup panel"
-            else -> visualPrefs.getString("capture_status", "Pembacaan visual belum diaktifkan")
-                ?: "Pembacaan visual belum diaktifkan"
-        }
-        val lastFrameMs = visualPrefs.getLong("last_frame_ms", 0L)
-        val frameAgeSeconds = if (lastFrameMs > 0L) ((System.currentTimeMillis() - lastFrameMs).coerceAtLeast(0L) / 1000L) else -1L
-        val frameAgeLabel = when {
-            frameAgeSeconds < 0L -> " • Belum ada frame baru"
-            frameAgeSeconds > 3L -> " • Snapshot kedaluwarsa: umur ${frameAgeSeconds} dtk"
-            else -> " • Snapshot terbaru: umur ${frameAgeSeconds} dtk"
-        }
-        val axisCalibrationStatus = visualPrefs.getString("axis_calibration_status", "MENUNGGU • belum ada hasil kalibrasi dari frame visual")
-            ?: "MENUNGGU • belum ada hasil kalibrasi dari frame visual"
-        val rawCandidate = visualPrefs.getString("visual_ohlc_candidate", "OHLC visual: menunggu hasil ekstraksi")
-            ?: "OHLC visual: menunggu hasil ekstraksi"
-        val snapshotPrefix = if (panelVisible) "SNAPSHOT TERAKHIR • PEMBACAAN DIJEDA: " else ""
-        box.findViewWithTag<TextView>("visual_candidate")?.apply {
-            text = snapshotPrefix + rawCandidate +
-                " • Candle OHLC: " + visualPrefs.getInt("visual_ohlc_count", 0) + " • Frame: " + visualPrefs.getInt("analyzed_frames", 0) + frameAgeLabel +
-                "\nTAHAP 2 • KALIBRASI SUMBU HARGA: " + axisCalibrationStatus
-            setTextColor(if (axisCalibrationStatus.startsWith("LOLOS UJI INTERNAL")) 0xFF63D6B0.toInt() else 0xFFFFC078.toInt())
-        }
-        val visualDetail = if (panelVisible) {
-            "Panel sedang terbuka sehingga capture dijeda sementara. Angka di atas adalah snapshot terakhir sebelum panel dibuka. Setelah panel diminimalkan, capture dilanjutkan dan frame baru akan menggantikan snapshot ini."
-        } else {
-            visualPrefs.getString("ohlc_status", "Menunggu hasil analisis visual") ?: "Menunggu hasil analisis visual"
-        }
-        val diagnostics = "Label harga: " + visualPrefs.getInt("axis_price_labels", 0) +
-            " • Kandidat candle: " + visualPrefs.getInt("detected_candle_candidates", 0) +
-            " • Kolom warna: " + visualPrefs.getInt("candle_color_columns", 0)
-        box.findViewWithTag<TextView>("status")?.text =
-            "$visualDetail\n$diagnostics\n$ohlcStatus. Sinyal tetap WAIT sampai validasi lengkap; eksekusi broker nonaktif."
+        // No-op by design: Compose reads the shared local reader state.
     }
 
     private fun savePanelPosition(x: Int, y: Int) {
@@ -470,26 +296,7 @@ class MarketReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun hidePanel() {
-        val current = panel
-        panelParams?.let { savePanelPosition(it.x, it.y) }
-        panel = null
-        panelParams = null
-        expanded = false
-        fullScreen = false
-        getSharedPreferences("visual_reader", MODE_PRIVATE).edit()
-            .putBoolean("panel_visible", false)
-            // Discard the previous frame so the next panel view can only show
-            // data captured after the overlay has been removed from the chart.
-            .putLong("last_frame_ms", 0L)
-            .putInt("analyzed_frames", 0)
-            .putInt("axis_price_labels", 0)
-            .putInt("detected_candle_candidates", 0)
-            .putInt("candle_color_columns", 0)
-            .putString("visual_ohlc_candidate", "Menunggu frame baru setelah panel diminimalkan")
-            .putString("ohlc_status", "Menunggu frame baru dari grafik yang tidak tertutup panel.")
-            .putString("capture_status", "Melanjutkan pembacaan visual • menunggu frame baru")
-            .apply()
-        current?.let { view -> runCatching { windowManager.removeView(view) } }
+        // No-op by design: Compose controls panel visibility and capture pause state.
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
