@@ -171,7 +171,7 @@ private fun AppNavigationBar(
         containerColor = Panel.copy(alpha = 0.96f),
         contentColor = Accent
     ) {
-        listOf("Dashboard", "Browser", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
+        listOf("Dashboard", "Stockity", "Sinyal", "Riwayat", "Proyek").forEachIndexed { index, label ->
             NavigationBarItem(
                 selected = selected == index,
                 onClick = { onSelect(index) },
