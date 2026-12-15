@@ -67,7 +67,15 @@ internal class TenFactorAnalysisEngine {
         fun wait(reason: String, results: List<FactorEvaluation> = emptyList()) =
             StrategyEvaluation(last?.id.orEmpty(), 0.0, 0.0, emptyMap(), results, StrategySignal.WAIT, reason)
         if (selected.isEmpty()) return wait("Pilih minimal satu faktor.")
-        if (candles.size < 35) return wait("Riwayat minimal 35 candle M1 tertutup diperlukan.")
+        val minimumBars = when {
+            StrategyFactor.MACD in selected -> 34
+            selected.any { it in setOf(StrategyFactor.BOLLINGER_BANDS, StrategyFactor.MOVING_AVERAGE, StrategyFactor.VOLUME) } -> 20
+            selected.any { it in setOf(StrategyFactor.RSI, StrategyFactor.STOCHASTIC) } -> 16
+            StrategyFactor.SUPPORT_RESISTANCE in selected -> 12
+            StrategyFactor.TREND in selected -> 10
+            else -> 6
+        }
+        if (candles.size < minimumBars) return wait("Riwayat minimal $minimumBars candle M1 tertutup diperlukan.")
         if (candles.any { !it.isClosed }) return wait("Ada candle yang belum tertutup.")
         if (candles.any { it.symbol != last?.symbol }) return wait("Riwayat mencampur simbol.")
         if (candles.any { it.openTimeEpochMs % minute != 0L }) return wait("Timestamp tidak sejajar dengan batas M1.")
