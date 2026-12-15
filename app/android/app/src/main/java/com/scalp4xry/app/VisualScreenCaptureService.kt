@@ -216,7 +216,7 @@ class VisualScreenCaptureService : Service() {
             canvas.drawRect(RectF(box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat()), stroke)
             canvas.drawLine(box.left.toFloat(), box.bodyTop.toFloat(), box.right.toFloat(), box.bodyTop.toFloat(), body)
             canvas.drawLine(box.left.toFloat(), box.bodyBottom.toFloat(), box.right.toFloat(), box.bodyBottom.toFloat(), body)
-            canvas.drawText("#${box.sequence} ${if (bullish) "BULL" else "BEAR"}", box.left.toFloat(), (box.top - 5).coerceAtLeast(18).toFloat(), label.apply { color = color })
+            canvas.drawText("#${box.sequence} ${if (bullish) "BULL" else "BEAR"}", box.left.toFloat(), (box.top - 5).coerceAtLeast(18).toFloat(), label.apply { this.color = color })
         }
         val file = File(cacheDir, "visual-candle-diagnostic.jpg")
         FileOutputStream(file).use { output.compress(Bitmap.CompressFormat.JPEG, 88, it) }
