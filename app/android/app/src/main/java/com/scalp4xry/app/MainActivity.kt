@@ -79,7 +79,7 @@ private fun ScalpApp() {
             } else {
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     when (selected) {
-                        0 -> DashboardScreen()
+                        0 -> DashboardScreen(onOpenBrowser = { selected = 1 }, onOpenProject = { selected = 4 })
                         2 -> SignalsScreen()
                         3 -> HistoryScreen()
                         else -> ProjectRoadmapScreen(onOpenBrowser = { selected = 1 })
@@ -206,71 +206,27 @@ private fun Header() {
 }
 
 @Composable
-private fun DashboardScreen() {
-    val context = LocalContext.current
+private fun DashboardScreen(onOpenBrowser: () -> Unit, onOpenProject: () -> Unit) {
     Header()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PinnedRoadmapCard()
-        UpdateCard()
         PanelCard {
-            Text("KEPUTUSAN TERKINI", color = Muted, fontSize = 11.sp, letterSpacing = 1.4.sp)
-            Spacer(Modifier.height(12.dp))
-            Text("WAIT", color = Orange, fontSize = 34.sp, fontWeight = FontWeight.Black)
-            Text("Menunggu koneksi data candle M1 yang valid.", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric("BUY", "—", Accent, Modifier.weight(1f))
-                Metric("SELL", "—", Color(0xFFFF8585), Modifier.weight(1f))
-                Metric("WAIT", "—", Orange, Modifier.weight(1f))
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("SKOR BUY", "—", Modifier.weight(1f))
-            MetricCard("SKOR SELL", "—", Modifier.weight(1f))
-        }
-        PanelCard {
-            SectionTitle("EMPAT FAKTOR")
-            FactorLine("Trend Direction", "30%")
-            FactorLine("Price Action + SNR", "25%")
-            FactorLine("Momentum", "25%")
-            FactorLine("Candlestick Confirmation", "20%")
-            Spacer(Modifier.height(8.dp))
-            Text("Bobot terkunci sesuai spesifikasi proyek.", color = Muted, fontSize = 11.sp)
-        }
-        PanelCard {
-            SectionTitle("FLOATING MARKET READER")
-            Text("Aktifkan layanan pembaca SCALP 4X RY agar gelembung mengambang muncul di atas Stockity.", color = Color.White, fontSize = 13.sp)
-            Text("Akses dibatasi ke aplikasi Stockity (com.stockity.trading). Pembacaan hanya lokal dan hanya-baca.", color = Muted, fontSize = 11.sp)
+            SectionTitle("AKSES CEPAT")
             Button(
-                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                onClick = onOpenBrowser,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Canvas)
-            ) {
-                Text("BUKA PENGATURAN AKSESIBILITAS", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            }
-            Text("Setelah layanan diaktifkan, buka Stockity. Gelembung 4X dapat digeser; ketuk untuk membuka/menutup panel.", color = Muted, fontSize = 11.sp)
+            ) { Text("BUKA BROWSER STOCKITY", fontWeight = FontWeight.Bold) }
             Button(
-                onClick = { context.startActivity(Intent(context, VisualCaptureActivity::class.java)) },
+                onClick = onOpenProject,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Canvas)
-            ) {
-                Text("AKTIFKAN PEMBACA VISUAL LAYAR", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            }
-            Text("Android akan meminta izin rekam layar. Gambar diproses di perangkat dan tidak disimpan atau dikirim. Tahap ini hanya OCR/diagnostik visual; OHLC dan sinyal tetap WAIT sampai validasi akurat.", color = Muted, fontSize = 11.sp)
+            ) { Text("LIHAT 10 TAHAP PEMBANGUNAN", fontWeight = FontWeight.Bold) }
         }
-        PanelCard {
-            SectionTitle("STATUS SISTEM")
-            StatusLine("Timeframe", "M1")
-            StatusLine("Market reader", "Menunggu akses", Orange)
-            StatusLine("Feed candle OHLC", "Belum tervalidasi", Orange)
-            StatusLine("Eksekusi broker", "Nonaktif", Accent)
-            StatusLine("Riwayat sinyal", "Menunggu data")
-        }
-        Text("Tampilan aplikasi awal • belum menerima sinyal pasar real-time", color = Muted, fontSize = 11.sp,
+        Text("Dashboard difokuskan pada progres proyek dan akses browser. Detail sinyal, faktor, serta riwayat tersedia di menu masing-masing.", color = Muted, fontSize = 11.sp,
             modifier = Modifier.padding(bottom = 18.dp))
     }
 }
-
 
 private val roadmapStages = listOf(
     "Fondasi browser internal",
