@@ -5,6 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Color
+import java.io.File
+import java.io.FileOutputStream
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -159,6 +165,7 @@ class VisualScreenCaptureService : Service() {
                 }
                 val visual = ChartOhlcExtractor.extract(bitmap, result.textBlocks.flatMap { it.lines })
                 val candidate = visual.latest
+                val diagnosticFile = renderDiagnosticFrame(bitmap, visual)
                 val candidateText = candidate?.let {
                     "OHLC visual terbaru: O ${it.open} • H ${it.high} • L ${it.low} • C ${it.close}"
                 } ?: "OHLC DITAHAN • ${visual.status} Kandidat pixel: ${visual.detectedCandles}; OHLC lolos: ${visual.candles.size}."
@@ -177,6 +184,7 @@ class VisualScreenCaptureService : Service() {
                     .putString("axis_calibration_status", visual.axisCalibrationStatus)
                     .putInt("detected_candle_candidates", visual.detectedCandles)
                     .putString("visual_ohlc_candidate", candidateText)
+                    .putString("visual_diagnostic_image", diagnosticFile?.absolutePath ?: "")
                     .putString("visual_ohlc_series", candleSeries)
                     .putInt("visual_ohlc_count", visual.candles.size)
                     .putLong("last_frame_ms", System.currentTimeMillis())
@@ -189,6 +197,32 @@ class VisualScreenCaptureService : Service() {
             }
             .addOnCompleteListener(analysisExecutor) { bitmap.recycle() }
     }
+
+ 
+    /** Saves a local, user-inspectable frame with chart ROI, candle boxes, indices, and body/wick markers. */
+    private fun renderDiagnosticFrame(source: Bitmap, result: ChartOhlcExtractor.Result): File? = runCatching {
+        val output = source.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(output)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = Color.CYAN }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE; textSize = 16f; isFakeBoldText = true }
+        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f }
+        val roi = RectF(output.width * 0.008f, output.height * 0.17f, output.width * 0.80f, output.height * 0.76f)
+        canvas.drawRect(roi, stroke)
+        result.diagnosticBoxes.forEach { box ->
+            val bullish = box.bullish
+            val color = if (bullish) Color.rgb(40, 220, 110) else Color.rgb(255, 90, 75)
+            stroke.color = color
+            body.color = Color.YELLOW
+            canvas.drawRect(RectF(box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat()), stroke)
+            canvas.drawLine(box.left.toFloat(), box.bodyTop.toFloat(), box.right.toFloat(), box.bodyTop.toFloat(), body)
+            canvas.drawLine(box.left.toFloat(), box.bodyBottom.toFloat(), box.right.toFloat(), box.bodyBottom.toFloat(), body)
+            canvas.drawText("#${box.sequence} ${if (bullish) "BULL" else "BEAR"}", box.left.toFloat(), (box.top - 5).coerceAtLeast(18).toFloat(), label.apply { color = color })
+        }
+        val file = File(cacheDir, "visual-candle-diagnostic.jpg")
+        FileOutputStream(file).use { output.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        output.recycle()
+        file
+    }.getOrNull()
 
     private fun countColoredColumns(bitmap: Bitmap, top: Int, bottom: Int, right: Int): Int {
         var count = 0
