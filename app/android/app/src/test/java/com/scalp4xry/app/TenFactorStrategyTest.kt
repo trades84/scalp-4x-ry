@@ -15,14 +15,14 @@ class TenFactorStrategyTest {
     }
 
     @Test fun unavailableVolumeIsNotAValidFactor() {
-        val result=TenFactorAnalysisEngine().evaluate(candles(volume=false),setOf(StrategyFactor.VOLUME),mapOf(StrategyFactor.VOLUME to 100.0),1_766_000_000_000L+40*60_000L)
+        val result=TenFactorAnalysisEngine().evaluate(candles(volume=false),setOf(StrategyFactor.VOLUME),mapOf(StrategyFactor.VOLUME to 100.0),1_766_000_040_000L+40*60_000L)
         assertEquals(StrategySignal.WAIT,result.decision)
         assertEquals(false,result.factors.single().available)
     }
 
     @Test fun activeFactorsOnlyAreEvaluatedAndWeightsRenormalized() {
         val selected=setOf(StrategyFactor.TREND,StrategyFactor.MOMENTUM,StrategyFactor.MOVING_AVERAGE)
-        val result=TenFactorAnalysisEngine().evaluate(candles(),selected,selected.associateWith{1.0},1_766_000_000_000L+40*60_000L)
+        val result=TenFactorAnalysisEngine().evaluate(candles(),selected,selected.associateWith{1.0},1_766_000_040_000L+40*60_000L)
         assertEquals(selected,result.factors.map{it.factor}.toSet())
         assertEquals(100.0,result.weights.values.sum(),0.0001)
     }
@@ -30,7 +30,7 @@ class TenFactorStrategyTest {
     @Test fun invalidM1HistoryAlwaysWaits() {
         val data=candles().toMutableList()
         data[10]=data[10].copy(openTimeEpochMs=data[10].openTimeEpochMs+60_000L)
-        val result=TenFactorAnalysisEngine().evaluate(data,setOf(StrategyFactor.MOMENTUM),mapOf(StrategyFactor.MOMENTUM to 100.0),1_766_000_000_000L+40*60_000L)
+        val result=TenFactorAnalysisEngine().evaluate(data,setOf(StrategyFactor.MOMENTUM),mapOf(StrategyFactor.MOMENTUM to 100.0),1_766_000_040_000L+40*60_000L)
         assertEquals(StrategySignal.WAIT,result.decision)
     }
 
