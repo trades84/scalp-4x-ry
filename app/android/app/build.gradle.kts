@@ -28,7 +28,7 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0.1"
+        versionName = "1.0.2"
     }
 
     signingConfigs {
